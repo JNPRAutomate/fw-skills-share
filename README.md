@@ -22,12 +22,22 @@ Agent skills for real firewall work: parsing, auditing, converting, running Juni
 Read [Before you install](./guides/before-you-install.md) first: skills are instructions your agent follows, and pasted configs are untrusted input.
 
 ```bash
-git clone --branch v1.14.0 --depth 1 https://github.com/JNPRAutomate/fw-skills-share.git
+git clone --branch v1.14.1 --depth 1 https://github.com/JNPRAutomate/fw-skills-share.git
 cd fw-skills-share
 ./install.sh
 ```
 
 The installer checks every file against `skills/CHECKSUMS.sha256` and only runs from a release tag. Pick your skills and a target — Claude Code, Codex, Hermes, or all three — then paste a config or name a vendor and the right skill loads itself. Flags, manual install, tips and uninstall: [Installation and usage](./guides/installation-and-usage.md).
+
+### Install with your agent
+
+Paste this into Claude Code, Codex or Hermes:
+
+```text
+Install the firewall skills from https://github.com/JNPRAutomate/fw-skills-share by following guides/agent-install.md in its latest release tag. Run the security checks before installing, ask me which skills and which agent to install for, and show me the command before you run it.
+```
+
+The agent follows [Agent-guided install](./guides/agent-install.md).
 
 ## Reference
 
