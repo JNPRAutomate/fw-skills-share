@@ -11,8 +11,8 @@
 - [Failover test (approval gate)](#failover-test-approval-gate)
 
 Run each check on both nodes. Use the batch-command tool from `references/mcp-server-notes.md`:
-- rust-junosmcp: `execute_junos_command_batch` (parallel server-side)
-- Juniper junos-mcp-server: run `execute_junos_command` twice (sequential or parallel client-side)
+- `execute_junos_command_batch` (parallel server-side) where the server has it
+- otherwise run `execute_junos_command` twice (sequential or parallel client-side)
 
 Compare the results side by side.
 
@@ -42,8 +42,10 @@ Compare the results side by side.
   the reboot. Note that a node can need two reboot cycles.
 
 `show chassis high-availability services-redundancy-group 1`:
-- Exactly one node is ACTIVE, and it is the one with the higher `activeness-priority`
-  (Node0 by default). The other node is BACKUP.
+- Exactly one node is ACTIVE; the other is BACKUP. Which one depends on the reboot
+  order and preemption: after the SKILL.md Step 9 order (Node1 first) with preemption
+  off, Node1 stays ACTIVE although Node0 has the higher `activeness-priority`. With
+  preemption on, Node0 (the higher priority) takes ACTIVE back.
 - `Process Packet In Backup State: NO` on the backup is expected, not a fault.
 
 `show bfd session extensive`:
@@ -84,8 +86,9 @@ following before BFD: the same PSK on both nodes, `system-services ike` on the I
 ## After Stage 3 (routing)
 - `show bgp summary` → the session to each neighbor is Established on both nodes.
 - `show bfd session` → Up for the BGP neighbor when BFD is configured.
-- `show route 169.254.200.1 exact`: present only on the ACTIVE node.
-  `show route 169.254.200.2 exact`: present only on the BACKUP node.
+- `show route <ACTIVE_SIGNAL_ROUTE> exact`: present only on the ACTIVE node.
+  `show route <BACKUP_SIGNAL_ROUTE> exact`: present only on the BACKUP node.
+  (The pair-sheet defaults are 169.254.200.1 and 169.254.200.2.)
 - `show route advertising-protocol bgp <peer>` → protected prefixes and transit subnets
   with MED = active_metric on the ACTIVE node and backup_metric on the BACKUP node.
 - The upstream router prefers the ACTIVE node. Ask the user to confirm this if the
@@ -132,6 +135,8 @@ node has to export its own /32 (`from protocol local route-filter <node-IP>/32 e
 beats the /24.
 
 ## Failover test (approval gate)
+**Approval gate:** stop and get explicit operator approval before triggering any failover, failback or uplink-disable test below.
+
 1. Start long-lived test traffic through the pair. `show security flow session summary`
    on both nodes should show the sessions on the active node, with a warm copy on the
    peer.
@@ -155,6 +160,7 @@ beats the /24.
    - Run long commands in the background (`nohup timeout N ... &`) and poll with short calls, so
      one call can't block a single-threaded tool API.
    **Unplanned test (monitored uplink down)**
+   - **Approval gate:** stop and get explicit operator approval before disabling the uplink; use commit confirmed where the server has it, and verify the interface is restored afterwards.
    - Method: `set interfaces <uplink> disable` on the ACTIVE node during an iperf3 run, then
      `delete ... disable` to restore.
    - Expected: that node goes INELIGIBLE `[IF]` and the peer goes ACTIVE at once.
@@ -173,10 +179,10 @@ beats the /24.
      (return code -15).
    - Before the test, run `show security match-policies` for the test flow on **both** nodes. A
      policy that differs between nodes turns a "hitless" failover into a black hole.
-   - Field result 2026-09-25 (lab pair, hybrid, encrypted ICL, 24.4R2.21): 900/900 replies
+   - Field result 2026-09-25 (lab pair, hybrid, encrypted ICL, 24.4R2.21 [unverified: conflicts with the non-FIPS vSRX rejection in `config-stages.md`]): 900/900 replies
      through failover and failback, 0 lost, one 3.5 ms RTT blip (0.67 ms average).
    - ICMP echo creates a new session per packet, so this measures **forwarding convergence**
      (VIP/ARP and BGP MED switch), not synchronized-session survival. Test session survival
      with a long-lived TCP flow, such as an SSH session or `iperf3 -t 120`, across the failover.
-4. Fail back the same way and check again. With preemption off, failback is manual by
+4. **Approval gate:** get explicit operator approval before failing back. Fail back the same way and check again. With preemption off, failback is manual by
    design.

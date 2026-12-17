@@ -140,7 +140,7 @@ set security zones security-zone <SEGMENT_ZONE> host-inbound-traffic protocols b
 
 **Optional.** An unencrypted ICL is acceptable when the ICL is local (direct link or same site); encryption is recommended when the ICL traverses other networks. Juniper's overview says "As the ICL link transmits private data, it is important to encrypt the link. You must encrypt the ICL using IPsec VPN." (MNHA overview, Interchassis link encryption); the operator treats it as a recommendation, and an unencrypted ICL formed and synced (`Encrypted: NO`) in the lab on vSRX 24.4R1.9 and 26.2R1.7. When `<ICL_ENCRYPTED>` is false, skip this block and every `vpn-profile` line.
 
-**Prerequisite: not available on default vSRX.** lab-verified (commit check, 2026-10-08): on vSRX 26.2R1.7 and 24.4R1.9 in default non-FIPS mode, `ha-link-encryption` fails with `'ha-link-encryption' can be configure only in FIPS mode`; without it, `peer-id <P> vpn-profile` fails with `Referenced vpn object must have ha-link-encryption flag defined` and the IKE gateway with `IKEv2 requires bind-interface configuration as only route-based is supported`. FIPS mode and the junos-ike package were not tested (enabling FIPS mode zeroizes the config). Before offering encryption, confirm the platform and FIPS/IKE-package state; on a vSRX in default mode treat encryption as unavailable and build an unencrypted ICL (`<ICL_ENCRYPTED>` false).
+**Prerequisite: not available on default vSRX.** lab-verified (commit check, 2026-10-08): on vSRX 26.2R1.7 and 24.4R1.9 in default non-FIPS mode, `ha-link-encryption` fails with `'ha-link-encryption' can be configure only in FIPS mode`; without it, `peer-id <P> vpn-profile` fails with `Referenced vpn object must have ha-link-encryption flag defined` and the IKE gateway with `IKEv2 requires bind-interface configuration as only route-based is supported`. FIPS mode and the junos-ike package were not tested (enabling FIPS mode zeroizes the config). Before offering encryption, confirm the platform and FIPS/IKE-package state; on a vSRX in default mode treat encryption as unavailable and build an unencrypted ICL (`<ICL_ENCRYPTED>` false). [unverified] A 24.4R2.21 flat-model pair reported encrypted ICL working on 2026-09-25 (see `verification.md`); the reports conflict, so let the device commit check decide.
 
 **Gateway addressing.** Juniper's Layer 3 example ([mnha-configuration-example](https://www.juniper.net/documentation/us/en/software/junos/high-availability/topics/example/mnha-configuration-example.html)) defines `MNHA_IKE_GW` with only `ike-policy` and `version v2-only`, with no `address`, `local-address` or `external-interface`; this block mirrors it. The block is not meant to be committed alone: it is referenced by `vpn-profile` in the HA stanza below, and the ICL peer addresses come from `local-ip`/`peer-ip` there. If the device's dry run asks for gateway addressing, add `set security ike gateway MNHA-ICL-IKE-GW local-address <LOCAL_ICL_IP>`, `address <PEER_ICL_IP>` and `external-interface <ICL_IFL>` (standard IKE gateway statements; untestable on non-FIPS vSRX, so not confirmed); the PSK is still set by the user.
 
@@ -375,7 +375,7 @@ set protocols bgp group <BGP_GROUP> export <EXPORT_POLICY>
 
 Undo files delete only what their corresponding stage **adds** relative to the baseline. Pre-existing configuration that a stage merely re-states (reused interfaces, zones, BGP groups) is never removed by an undo.
 
-Write undo files in **reverse stage order** (undo-stage3, undo-stage2, undo-stage1) when rolling back.
+Apply undo files in **reverse stage order** (undo-stage3, undo-stage2, undo-stage1) when rolling back.
 
 ### Undo Algorithm
 
@@ -406,10 +406,13 @@ The undo-stage1 would be:
 
 ```junos
 delete security zones security-zone ICL
-delete interfaces ge-0/0/2 unit 0
+delete interfaces ge-0/0/2
 ```
 
-Note: `ge-0/0/1.0` is not deleted because it pre-existed in the baseline.
+Note: `ge-0/0/1.0` is not deleted because it pre-existed in the baseline. `ge-0/0/2`
+has no line in this baseline, so its shortest absent prefix is the whole interface. If
+the baseline had another line under `ge-0/0/2` (a description, say), the delete would
+stop at `interfaces ge-0/0/2 unit 0`.
 
 ## Pre-Push Checklist
 
@@ -422,7 +425,7 @@ Walk this checklist after writing all stage files. Any **Blocking** item means s
 - [ ] All required fields are filled (no `<FILL>` remains in the pair sheet)
 - [ ] `config_model` is `flat` unless the user explicitly asked for the four-node-style syntax; the flat form is valid on 26.x (a 26.x `mode not configured` before reboot is the missing HA-activation reboot, not a wrong model)
 - [ ] If `grid_id` is set, it is 1-15 and unique per MNHA pair sharing an L2 domain (Juniper)
-- [ ] Junos release string parses correctly (format: `NN.NxRN.N`)
+- [ ] Junos release string parses correctly (format: `NN.NxRN.N`, optionally with a service-release suffix such as `21.2R3-S6.11`)
 
 #### ICL Configuration
 - [ ] ICL IPs are not identical on both nodes

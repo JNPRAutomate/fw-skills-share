@@ -3,8 +3,8 @@
 Round-by-round review history for the skills in this repository. Summary and caveat live in the [README](./README.md#quality-and-review).
 
 **26 of the 34 skills** have passed independent technical review. The exceptions
-are `clearpass-proxmox-deploy`, `csrx-proxmox-deploy`, `srx-ips`, `srx-mnha-builder`, and `srx-mnha-ipsec-builder`, which ship as drafts,
-while `parsing-firepower-configs`, `srx-syslog-logging`, and `srx-cluster-to-mnha` have not yet been through the
+are `parsing-firepower-configs`, `clearpass-proxmox-deploy`, `csrx-proxmox-deploy`, `srx-ips`, `srx-mnha-builder`, and `srx-mnha-ipsec-builder`, which ship as drafts,
+while `srx-syslog-logging` and `srx-cluster-to-mnha` have not yet been through the
 two-stage review described below. The original 21
 were first reviewed on 2026-06-30, then re-reviewed on 2026-07-02 with a
 two-stage process: an OpenAI Codex CLI review per skill (vendor command/syntax
@@ -98,9 +98,9 @@ survive comparison, and that a package install with no active IDP policy is
 never reported as active enforcement. Each of those assertions was
 mutation-checked.
 
-`clearpass-proxmox-deploy` was added on **2026-08-13** and is the one skill here
-that has **not** been through any independent review round. It ships at
-**v0.2.0 (draft)**: the deploy procedure was executed end-to-end once, on
+`clearpass-proxmox-deploy` was added on **2026-08-13** and is one of the eight skills
+here that have **not** been through any independent review round. It ships at
+**v0.2.6 (draft)**: the deploy procedure was executed end-to-end once, on
 ClearPass **6.14.0.371380** as a C1000V on Proxmox VE 9.2, and the day-2
 reference (licensing, HTTPS certificate import, REST API) was confirmed against
 that same appliance on 2026-08-15/16. Every claim in its Gotchas is either from

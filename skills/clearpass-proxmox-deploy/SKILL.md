@@ -3,12 +3,12 @@ name: clearpass-proxmox-deploy
 description: Deploy, license, and validate HPE Aruba ClearPass Policy Manager 6.14 on Proxmox VE KVM. Use when sizing the appliance, driving the VGA-only first-boot wizard, fixing a GRUB menu that never boots, importing an HTTPS certificate, or using the REST API.
 license: MIT
 metadata:
-  version: "0.2.2"
+  version: "0.2.6"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [clearpass, cppm, aruba, hpe, nac, radius, proxmox, kvm, uefi, ovmf, vm-deploy, raw-image, console-automation]
     related_skills: [sd-onprem-proxmox-deploy, srx-chassis-cluster-proxmox]
-  verified_on: "6.14.0.371380 (C1000V); on Proxmox VE 9.2 (pve2), QEMU 11.0.3; 2026-08-13"
+  verified_on: "6.14.0.371380 (C1000V); on a Proxmox VE 9.2 node, QEMU 11.0.3; 2026-08-13"
 ---
 
 # Deploying ClearPass Policy Manager on Proxmox VE
@@ -25,7 +25,7 @@ metadata:
 - [Day-2 operations](#day-2-operations)
 - [Rollback](#rollback)
 
-> **STATUS: draft (v0.1.0).** The procedure below was executed end-to-end once,
+> **STATUS: draft (v0.2.6).** The procedure below was executed end-to-end once,
 > on **CPPM 6.14.0.371380** as a **C1000V**, on Proxmox VE 9.2. Every claim in
 > Gotchas was observed in that build unless explicitly marked
 > **[unverified]**. It needs a repeat run — and ideally one non-C1000V flavor —
@@ -108,7 +108,7 @@ before configuration, commit, upgrade, reboot, delete, or failover actions.
 
 ## Mandatory pre-power-on gate
 
-> **STOP — verify all five before the first `qm start`.** Items 1–3 cannot be
+> **STOP — verify all six before the first `qm start`.** Items 1–3 cannot be
 > corrected after first boot without a rebuild; item 4 is permanent.
 
 1. `bios: ovmf` **and** an `efidisk0` are set. (SeaBIOS = silent GRUB loop.)
@@ -153,13 +153,17 @@ qm create <vmid> \
   --boot order=scsi0
 ```
 
+**Approval gate:** stop and get explicit operator approval before running
+`qm create` (it changes the PVE host). Rollback is the pre-first-boot destroy in
+[Rollback](#rollback); verify with `qm config <vmid>`.
+
 Size `scsi0` from step 1's `file_size`, not from this build's number.
 `pre-enrolled-keys=0` keeps Secure Boot out of the picture. Adding
 `--serial0 socket` is useful for kernel messages but **will not show you the
 setup wizard** (§5).
 
 **Leave autostart off until §6 passes.** Set `--onboot 1` after verification, so
-a node reboot between landing the image and the approved first boot cannot power
+a node reboot between landing the image and the operator-approved first boot cannot power
 this guest through the pre-power-on gate unattended.
 
 ### 3. Write the image without a 45 GiB temp file
@@ -170,55 +174,30 @@ this guest through the pre-power-on gate unattended.
 > the 4 MB EFI-vars volume. Non-LVM stores have no `/dev/<vg>` path at all.
 > Resolve the volume from the config every time:
 
-`scripts/stream-inflate-zip.py` sends only the ~5 GB compressed stream over the
-wire, inflates on the hypervisor, and verifies size + CRC32 against the zip
-header as it writes.
+The ~5 GB compressed zip is streamed over `ssh`, inflated on the hypervisor by
+`bsdtar` and written straight to the `scsi0` volume with `dd`; the expected size
+and CRC32 come from `unzip -lv <zip>`. Full commands and the independent
+size + CRC32 check afterwards (do not boot on a mismatch):
+[references/stream-image-to-volume.md](references/stream-image-to-volume.md).
 
 **Resolution, size gate, and write must happen in one remote shell** — a shell
 variable does not survive into a second `ssh`, and a half-resolved path is how a
-destructive write goes to the wrong volume:
-
-```bash
-# Chain the upload: a failed scp must not be followed by a write attempt.
-# <helper-sha256> = sha256sum scripts/stream-inflate-zip.py | cut -d" " -f1
-scp scripts/stream-inflate-zip.py root@<host>:/root/cppm/ && \
-ssh root@<host> 'set -eu
-VOL=$(qm config <vmid> | sed -n "s/^scsi0: \([^,]*\).*/\1/p")
-DEV=$(pvesm path "$VOL")
-echo "scsi0 -> $VOL -> $DEV"
-
-# Size gate. pvesm path yields a block device on LVM/ZFS and a regular file on
-# dir/NFS storage, so check both forms rather than assuming a block device.
-if [ -b "$DEV" ]; then SIZE=$(blockdev --getsize64 "$DEV")
-else SIZE=$(stat -c %s "$DEV"); fi
-[ "$SIZE" = "<uncompressed-bytes>" ] || { echo "size $SIZE != image"; exit 1; }
-
-# Standalone cd: under set -e the left side of an AND-OR list is exempt, so
-# `cd X && python3 ...` would silently skip the write if the scp above failed
-# and still exit 0.
-cd /root/cppm
-# An interrupted upload can leave the helper empty, or truncated at a
-# syntactically valid boundary; either exits 0 without writing anything, and a
-# target with a readable partition table then lets fdisk mask it as success.
-# Only an exact whole-file match rules that out — size and parse checks do not.
-echo "<helper-sha256>  stream-inflate-zip.py" | sha256sum -c -
-python3 stream-inflate-zip.py "$DEV" <crc32-hex> <uncompressed-bytes>
-fdisk -l "$DEV"
-' < <zip>
-# expect: written=<n> ... crc=0x... MATCH
-# GPT: p1 200M EFI System · p2 1G Linux filesystem · p3 1M BIOS boot · p4 LVM
-```
-
-On file-backed storage the volume must be **raw** (`qemu-img info "$DEV"`);
-a qcow2 volume is not a valid target for a raw block-level write. Do not place
-the helper script in `/tmp` on a Proxmox host — see Gotchas.
+destructive write goes to the wrong volume. `bsdtar` needs `libarchive-tools` on
+the PVE host (a host change: operator approval first), and **[unverified]**
+streaming a Zip64 member this size from stdin; the original run used a Python
+helper. On file-backed storage the volume must be **raw**.
 
 The 1 MB BIOS boot partition is **vestigial**. Its presence is the single most
 misleading artifact in the image; do not read it as BIOS support.
 
+**Approval gate:** stop and get explicit operator approval before the raw
+write — it overwrites the target volume. Verify with the size + CRC32 check
+above; on a mismatch, do not boot and rebuild from step 2.
+
 ### 4. First boot and flavor selection
 
-Start the VM. The appliance boots to a flavor prompt on the VGA console:
+**Approval gate:** stop and get explicit operator approval before the first
+`qm start`, after the pre-power-on gate passes. Start the VM. The appliance boots to a flavor prompt on the VGA console:
 
 ```
 VM appliance types
@@ -254,22 +233,14 @@ echo 'screendump /tmp/<vmid>.ppm' | qm monitor <vmid>   # observe
 echo 'sendkey <key>'              | qm monitor <vmid>   # type
 ```
 
-This skill's `scripts/console-type.py` maps a literal string to `sendkey` lines
-(shifted symbols included). It is not on `PATH` — the installer copies the
-package verbatim — so run it as `python3 <this-skill-dir>/scripts/console-type.py`.
-Screenshot after every answer; the wizard's question set differs from the
-guide's.
+Build the `sendkey` lines from the key table in
+[references/qemu-sendkey-map.md](references/qemu-sendkey-map.md). Screenshot
+after every answer; the wizard's question set differs from the guide's.
 
-**Never pass the cluster password as an argument.** argv is readable by every
-user on the host via `ps` and lands in shell history. Use the script's `--stdin`
-mode for that prompt and suppress its stdout, which spells the secret out one
-key per line:
-
-```bash
-# The package is copied verbatim and is not added to PATH, so invoke by path.
-CT="<this-skill-dir>/scripts/console-type.py"
-systemd-ask-password --echo=0 | python3 "$CT" --stdin | qm monitor <vmid> >/dev/null
-```
+**The agent must not type the cluster password.** It would have to see the
+secret, and the `sendkey` lines spell it out one key per line. The operator
+types it in the Proxmox noVNC console for the `New Password` / `Confirm
+Password` fields only; resume after a screenshot confirms the wizard advanced.
 
 Log in with `appadmin` / `eTIPS123`, wait past `Waiting for network connection`,
 then answer, **in this order**:
@@ -313,8 +284,8 @@ Required system configuration: 8 CPUs / 8 GB / 1000 GB
 ```
 
 Then **log in once at the console with the new password.** The wizard's
-confirm field only proves the two entries matched each other — if a synthesised
-keystroke dropped in both, they still match and the stored password is not the
+confirm field only proves the two entries matched each other — if a keystroke
+dropped in both, they still match and the stored password is not the
 one you think it is.
 
 Only once all of the above passes, enable autostart and take the snapshot that
@@ -378,10 +349,6 @@ qm snapshot <vmid> post-initial-config
   that hardcodes `disk-0` writes 45 GiB at a 4 MB volume. Always resolve
   `scsi0` through `qm config` + `pvesm path`, which is also the only form that
   works on non-LVM storage.
-- **Do not stage helper scripts in `/tmp` on a Proxmox host.** Python puts the
-  script's own directory first on `sys.path`, and an unrelated `/tmp/struct.py`
-  (proxmox-mcp leaves one) shadows the stdlib `struct` module and kills the
-  script at import. Use a dedicated directory.
 - **A password confirm field is not a verification.** It proves only that two
   synthesised entries matched each other. Prove the credential by logging in.
 - **[unverified] beyond this build:** the CLABV/C2000V/C3000V flavors, `q35`
@@ -408,9 +375,13 @@ import, and the REST API are covered in
 
 ## Rollback
 
-Nothing outside the guest is modified, so rollback is bounded. Before first
+Nothing outside the guest is modified except, if you installed it,
+`libarchive-tools` on the PVE host (remove it with `apt remove libarchive-tools`
+after operator approval if the host should stay unchanged). Rollback is bounded. Before first
 boot, the VM is disposable: `qm stop <vmid> && qm destroy <vmid> --purge`
-(verify the VMID and confirm the guest is not protected). After the wizard has
+(verify the VMID and confirm the guest is not protected).
+**Approval gate:** stop and get explicit operator approval before the destroy;
+verify afterwards that the VMID is gone with `qm list`. After the wizard has
 run, the flavor choice, the encryption decision, and the partitioning of the
 second disk are all baked in — recovery is a rebuild from step 2 with a fresh
 second disk, not an in-place fix. Take a Proxmox snapshot immediately after
