@@ -60,6 +60,9 @@ declare -a SRX=(
     "srx-mnha-builder"
     "srx-cluster-to-mnha"
     "srx-mnha-ipsec-builder"
+    "srx-inline-ipsec"
+    "srx-remote-access-ikev2"
+    "srx-sse-ipsec-link"
 )
 
 declare -a TOOLING=(
@@ -82,6 +85,7 @@ declare -a DEPLOYMENT=(
     "clearpass-proxmox-deploy"
     "sd-onprem-proxmox-deploy"
     "csrx-proxmox-deploy"
+    "vsrx-kvm-deploy"
 )
 # END generated-inventory
 
@@ -112,10 +116,10 @@ GITHUB_REPO="JNPRAutomate/fw-skills-share"
 # Never point this at a branch or HEAD -- validate_ref() below refuses anything
 # that isn't a vX.Y.Z tag, so a moving ref can't slip in via this default either.
 #
-# NOTE: When cutting a new release, update this to the release tag (e.g. v1.15.0).
+# NOTE: When cutting a new release, update this to the release tag (e.g. v1.16.0).
 # The checksum manifest (skills/CHECKSUMS.sha256) was added after v1.7.0, so
 # this must point to a tag that includes the manifest.
-GITHUB_REF_DEFAULT="v1.15.0"
+GITHUB_REF_DEFAULT="v1.16.0"
 GITHUB_REF="$GITHUB_REF_DEFAULT"
 CLAUDE_SKILLS_DIR="${HOME}/.claude/skills"
 CODEX_SKILLS_DIR="${HOME}/.agents/skills"
