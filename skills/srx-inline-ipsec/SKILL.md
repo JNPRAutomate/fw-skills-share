@@ -3,7 +3,7 @@ name: srx-inline-ipsec
 description: Plan, review, and verify hardware-offloaded inline IPsec on the Juniper SRX4700 (Trio YT silicon, Junos 25.2R1+), including IPsec-in-IPsec enclaves, ESP service offload, RFC 8784 PPK, and IPsec over MACsec on 26.2. Use when handling inline IPsec licensing (250 or 500 Gbps), AES-GCM offload, a single 100 Gbps elephant-flow tunnel, nested inner and outer virtual-router tunnels, CSfC-style double encryption, Hardware Offloaded or Service Offload checks, uneven slice distribution, ESN or anti-replay-window-size 4096, gcm-aes-xpn-256, or per-unit MACsec.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [srx, srx4700, junos, ipsec, inline-ipsec, ike, ikev2, esp, service-offload, ppk, rfc8784, macsec, double-encryption, csfc, elephant-flow]
@@ -29,7 +29,7 @@ metadata:
 - [Hand-offs](#hand-offs)
 - [References](#references)
 
-> **STATUS: draft (v0.1.0).** Built from two HPE TechPost articles by Karel
+> **STATUS: draft (v0.1.1).** Built from two HPE TechPost articles by Karel
 > Hendrych (the second with Mark Barrett), credited with permission, and a
 > commit-check run on vSRX 26.2R1.7 on 2026-12-18. The articles describe
 > SRX4700 lab runs on Junos 25.2R1.9 (single tunnel) and 26.2R1-S2.3
@@ -50,7 +50,7 @@ prove the offload is really happening. It does not replace the topology skills
 
 ## Runtime intake
 
-Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
+Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
 
 ## Safety defaults
 

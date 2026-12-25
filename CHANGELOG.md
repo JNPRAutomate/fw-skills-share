@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.2 — Installer safety, agent-guided install and release checks
+
+- **All 38 skills**: patch version bump. The unattended runtime-intake clause (#157) and the feed-precedence note in `srx-dynamic-ip-feed` (#159) had landed without one, so two different contents shared each version number.
+- **srx-advpn** (1.1.7): the IKE policy used `certificate trusted-ca LAB-CA`, which Junos reads as a CA index and rejects (`Invalid numeric value`). It is now `trusted-ca ca-profile LAB-CA`, parsed by a commit check on vSRX 26.2R1.7 (nothing committed).
+- **Agent-guided install** (#160): the README prompt links straight to the guide, and the guide gives exact commands for the latest tag and the checksum check, says how to find draft skills, and explains when existing skills are skipped.
+- **Before you install**: removed the claim that two skills ship Python helpers. None do since 1.15.0.
+- **Installer**: with no usable terminal, or after three invalid menu entries, it now stops and shows the selection flags; it used to install everything, or exit silently. Overwriting a skill copies the new version first and restores the old one if that fails, a symlinked skill is replaced without touching its target, and the download directory is removed on exit. `--list` shows each skill's version, marks drafts and describes each family.
+- **CI**: a skill that changed since the last release without a version bump, a README version that disagrees with its `SKILL.md`, and a tree that cannot be published downstream now fail the required check. The installer tests also run in CI, and Dependabot updates the pinned actions weekly.
+- **Publishing**: the downstream gate accepts the README link to `mechubsec/firewallintentconverter`.
+
 ## 1.16.1 — AutoVPN unnumbered st0 clarification
 
 - **srx-autovpn-full-tunnel** (1.2.1): "unnumbered" `st0` means `family inet` with no address; `unnumbered-address` is a syntax error on `st0` (vSRX 26.2 commit check). A local model read the word as the statement.

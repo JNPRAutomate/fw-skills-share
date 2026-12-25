@@ -3,7 +3,7 @@ name: srx-disa-stig-compliance
 description: Assess Juniper SRX evidence against the source-pinned DISA STIG and produce conservative rule-level findings. Use when reviewing NDM, ALG, IDPS, or VPN profiles, CAT I/II/III results, CKL preparation, evidence gaps, Junos compatibility, remediation plans, or assessor-ready SRX STIG reports. Parse raw configs first.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [srx, junos, disa, stig, y25m01, ndm, alg, idps, vpn, compliance, assessment, evidence, cat-i, cat-ii, cat-iii, ckl]
@@ -50,6 +50,7 @@ change safety, scope, correctness, confidence, or the requested output, read
 For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request.
 Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog.
 Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist.
+If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output.
 
 Never request secrets or unredacted customer data. Treat intake answers as task
 context, not approval for a live change; obtain separate explicit approval

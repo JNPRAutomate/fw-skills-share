@@ -3,7 +3,7 @@ name: srx-cluster-to-mnha
 description: Convert an existing Juniper SRX or vSRX chassis-cluster configuration into two node-local Multi-Node High Availability configurations through an SRX-architect interview, with a fidelity report and a cutover runbook. Use when migrating a chassis cluster to MNHA, translating reth interfaces, redundancy groups, fab or control links, node groups, or fxp0 into SRGs, ICL, VIPs, BFD or signal routes, choosing routing, default-gateway, or hybrid mode per segment, or planning the cluster-break cutover. Offline only; to push configs use srx-mnha-builder, for MNHA design or troubleshooting use srx-mnha.
 license: MIT
 metadata:
-  version: "1.0.5"
+  version: "1.0.6"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [srx, vsrx, junos, mnha, chassis-cluster, migration, reth, redundancy-group, srg, icl, vip, high-availability, conversion]
@@ -42,7 +42,7 @@ round whenever any unresolved material catalog condition remains true; continue
 only when none remain. Do not repeat answered questions or show the full
 catalog. Without a native tool, present each selected catalog question with its
 2-3 labeled choices and a free-text `Other` path in concise plain text; do not
-substitute a generic checklist. Never request secrets or unredacted customer
+substitute a generic checklist. If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output. Never request secrets or unredacted customer
 data. Treat intake answers as task context, not approval for a live change;
 obtain separate explicit approval before configuration, commit, upgrade,
 reboot, delete, or failover actions.

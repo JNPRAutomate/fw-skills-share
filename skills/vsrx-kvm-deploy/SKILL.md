@@ -3,7 +3,7 @@ name: vsrx-kvm-deploy
 description: Plan and validate a Juniper vSRX virtual firewall on a generic Linux KVM/libvirt host or an HPE hypervisor server, not Proxmox. Use when sizing vCPU, RAM and the RE/PFE core split, pinning and isolating CPUs, choosing Linux bridges versus SR-IOV or passthrough, mapping NICs to ge-0/0/x, scaling a vSRX on an HPE ProLiant with 100GE NICs, building a rugged fanless edge box with a watchdog, rescue-config redeploy, a 4G/5G modem and host firewall, finding licensing pointers, or running day-1 checks such as show chassis fpc pic-status. Throughput figures are lab results, not guarantees.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [vsrx, juniper, kvm, libvirt, linux-bridge, sr-iov, cpu-pinning, hugepages, hpe-hypervisor, edge, wwan, watchdog, deployment]
@@ -30,7 +30,7 @@ metadata:
 - [Hand-offs and rollback](#hand-offs-and-rollback)
 - [References](#references)
 
-> **STATUS: draft (v0.1.0).** Paraphrased from three HPE TechPost articles by
+> **STATUS: draft (v0.1.1).** Paraphrased from three HPE TechPost articles by
 > Karel Hendrych, credited with permission: "vSRX on mini-PC with Linux/KVM"
 > (2024-04-21), "Industrial SRX mk1 (Project Taco)" (2025-05-22) and "vSRX on
 > HPE ProLiant DL110 Gen12 and HPE Hypervisor" (2026-12-07). Every host-side
@@ -64,7 +64,7 @@ vSRX NIC order and clusters. Use `srx-initial-setup` for Junos Day-0 and
 
 ## Runtime intake
 
-Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
+Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
 
 ## Safety defaults and approval gates
 

@@ -3,7 +3,7 @@ name: srx-advpn
 description: Design, configure, audit, and troubleshoot Juniper SRX ADVPN spoke-to-spoke IPsec shortcuts. Use when handling suggester or partner roles, multipoint st0, OSPF p2mp, certificates, PKI, shortcut lifecycle, or “No public key found” IKE_AUTH failures. Use AutoVPN for hub backhaul and static IPsec for small fixed estates.
 license: MIT
 metadata:
-  version: "1.1.6"
+  version: "1.1.7"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [srx, junos, advpn, auto-discovery-vpn, ipsec, vpn, spoke-to-spoke, shortcut, dynamic-mesh, suggester, partner, multipoint, st0, ospf, p2mp, dynamic-neighbors, pki, certificates, ikev2]
@@ -65,6 +65,7 @@ change safety, scope, correctness, confidence, or the requested output, read
 For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request.
 Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog.
 Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist.
+If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output.
 
 Never request secrets or unredacted customer data. Treat intake answers as task
 context, not approval for a live change; obtain separate explicit approval
@@ -190,7 +191,7 @@ set security ike proposal ADVPN-IKE-PROP authentication-algorithm sha-256
 set security ike proposal ADVPN-IKE-PROP encryption-algorithm aes-256-cbc
 set security ike policy ADVPN-IKE-POL proposals ADVPN-IKE-PROP
 set security ike policy ADVPN-IKE-POL certificate local-certificate ADVPN-CERT
-set security ike policy ADVPN-IKE-POL certificate trusted-ca LAB-CA
+set security ike policy ADVPN-IKE-POL certificate trusted-ca ca-profile LAB-CA
 
 # Hub gateway: dynamic, accepts any cert under the domain, suggester role
 set security ike gateway ADVPN-HUB-GW ike-policy ADVPN-IKE-POL

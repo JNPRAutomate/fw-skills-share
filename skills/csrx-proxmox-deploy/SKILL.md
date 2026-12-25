@@ -3,7 +3,7 @@ name: csrx-proxmox-deploy
 description: Deploy a Juniper cSRX container firewall as a Docker workload on a Proxmox VE KVM guest, in both secure-wire (L2 bump-in-the-wire) and routing (L3) forwarding modes, drawn from an end-to-end build rather than vendor documentation. Use when sizing the Docker host guest, setting the mandatory host CPU model, wiring cSRX data-plane interfaces through Docker macvlan networks, diagnosing a container that reports healthy with no forwarding plane at all, TCP that hangs or corrupts while ICMP passes cleanly, a deny policy that blocks traffic but logs nothing, a routing-mode rebuild with no addressable interface, rediscovering the CSRX_* environment-variable surface for a different image release, judging a throughput number against a known baseline, or verifying isolation and enforcement with a test that can actually fail.
 license: MIT
 metadata:
-  version: "0.1.4"
+  version: "0.1.5"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [csrx, juniper, container-firewall, docker, macvlan, proxmox, kvm, dpdk, vsrx, crpd, secure-wire]
@@ -28,7 +28,7 @@ metadata:
 - [Day-2 operations](#day-2-operations)
 - [Rollback](#rollback)
 
-> **STATUS: draft (v0.1.4).** Every claim below comes from one end-to-end build
+> **STATUS: draft (v0.1.5).** Every claim below comes from one end-to-end build
 > on **Proxmox VE 9.2.20** running **cSRX 26.2R1.7** as a Docker container,
 > exercised in both secure-wire and routing forwarding modes. It has **not**
 > been repeated on a different cSRX release or a second Proxmox estate. No
@@ -116,6 +116,7 @@ change safety, scope, correctness, confidence, or the requested output, read
 For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request.
 Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog.
 Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist.
+If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output.
 
 Never request secrets or unredacted customer data. Treat intake answers as task
 context, not approval for a live change; obtain separate explicit approval
@@ -303,7 +304,7 @@ Follow "Verification methodology" below — do not stop at "traffic passes."
 
 ## Gotchas (all hit in a real build)
 
-> **CRITICAL: Configure logging before trusting any enforcement check.**
+> **Configure logging before trusting any enforcement check.**
 > cSRX ships with **no default local logging** — `system syslog` and
 > `security log` are both empty, so a deny policy blocks traffic but produces
 > no log entry. Commit `set system syslog file messages any any` **and**

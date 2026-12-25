@@ -3,7 +3,7 @@ name: srx-sse-ipsec-link
 description: Plan, review, and troubleshoot resilient IPsec from a Juniper SRX to HPE SSE (Security Service Edge) POPs. Use when handling multiple IKE peers per gateway with DPD failover (IKED, up to 5), two tunnels with route preference and vpn-monitor verify-path, DNS or FQDN gateway resolution at commit time, fail-open local breakout and its risk, returning to the primary POP, Junos groups toggles, vr and vr-sse routing instances, vpn-monitor ICMP echo-reply policy, or a Security Director Cloud template. Use hub-spoke, AutoVPN, or ADVPN skills for other topologies.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [srx, junos, ipsec, sse, hpe-sse, dpd, vpn-monitor, failover, fail-open, iked, junos-ike, security-director-cloud]
@@ -30,7 +30,7 @@ metadata:
 - [Hand-offs](#hand-offs)
 - [References](#references)
 
-> **STATUS: draft (v0.1.0).** Built from one HPE TechPost article, "HPE
+> **STATUS: draft (v0.1.1).** Built from one HPE TechPost article, "HPE
 > SRX-SSE Link" by Karel Hendrych (2026-09-01), credited with permission, plus
 > a commit-check run on vSRX 26.2R1.7 on 2026-12-19. The article's lab used an
 > IKED-enabled **vSRX3** on Junos 24.4R2-S4.12 and also 26.2R1.7. **No
@@ -42,7 +42,7 @@ metadata:
 
 ## Runtime intake
 
-Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
+Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
 
 ## Safety defaults
 

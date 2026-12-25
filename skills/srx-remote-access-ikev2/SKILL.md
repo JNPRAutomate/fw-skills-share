@@ -3,7 +3,7 @@ name: srx-remote-access-ikev2
 description: Plan, review, and troubleshoot remote-access IPsec on Juniper SRX for native OS IKEv2 clients (Android; iOS and Windows caveats) and Juniper Secure Connect (JSC). Use when handling dial-up IKEv2 with RADIUS authorization from the IKE-ID, config-payload address pools (v4 and v6), seeded PSK versus RSA certificates, Android client limits, the EAP-MSCHAPv2 padding bug, iOS dropping at first rekey, set security remote-access profiles and client-config, JIMS user identity, landing JSC users in a tenant EVPN/VXLAN VRF, VRF-to-zone (25.4), or the junos-ike (IKED) requirement.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: "JNPRAutomate, Claude, GPT"
   hermes:
     tags: [srx, junos, remote-access, ikev2, android, ios, juniper-secure-connect, jsc, jims, radius, config-payload, pico-cell, junos-ike, iked, evpn-vxlan, vrf-to-zone]
@@ -26,7 +26,7 @@ metadata:
 - [Hand-offs](#hand-offs)
 - [References](#references)
 
-> **STATUS: draft (v0.1.0).** Built from two HPE TechPost articles by Karel
+> **STATUS: draft (v0.1.1).** Built from two HPE TechPost articles by Karel
 > Hendrych, credited with permission: "com.android.ipsec IKEv2 vs SRX"
 > (2025-04-13) and "SRX Secure Fabric Entry Point" (2026-03-04), plus a
 > commit-check run on vSRX 26.2R1.7 on 2026-12-18. Both articles describe lab
@@ -48,7 +48,7 @@ platform each claim came from, and how to troubleshoot them.
 
 ## Runtime intake
 
-Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
+Before starting the workflow, inspect the request, supplied artifacts, and available approved read-only evidence. If unresolved facts could materially change safety, scope, correctness, confidence, or the requested output, read `references/runtime-intake.md`. For each unresolved material fact whose catalog condition is true, invoke Claude `AskUserQuestion` or Codex `request_user_input` before continuing or issuing an open-ended request. Ask at most three single-select catalog questions per round. After each response, ask another round whenever any unresolved material catalog condition remains true; continue only when none remain. Do not repeat answered questions or show the full catalog. Without a native tool, present each selected catalog question with its 2-3 labeled choices and a free-text `Other` path in concise plain text; do not substitute a generic checklist. If no user can answer (headless, scheduled or background run), do not ask: take the most conservative option for each unresolved condition, and list each choice as an assumption at the top of the output. Never request secrets or unredacted customer data. Treat intake answers as task context, not approval for a live change; obtain separate explicit approval before configuration, commit, upgrade, reboot, delete, or failover actions.
 
 ## Safety defaults
 

@@ -23,6 +23,8 @@ lint:
 
 test:
     python3 scripts/test-inventory.py
+    python3 scripts/test-catalog-counts.py
+    python3 scripts/test-installer.py
     python3 scripts/test-skill-packages.py
     python3 scripts/test-markdown-links.py
     python3 scripts/check-shared-schema.py
@@ -74,4 +76,5 @@ shell:
 security:
     trivy fs --scanners vuln,misconfig,secret --exit-code 1 .
 
+# transform drops it downstream (these are upstream-only).
 release-check: lint test guard security
