@@ -22,7 +22,7 @@ release tag (`vX.Y.Z`), never a branch or `HEAD`, and verifies every skill file
 against `skills/CHECKSUMS.sha256` before installing anything:
 
 ```bash
-git clone --branch v1.16.2 --depth 1 https://github.com/JNPRAutomate/fw-skills-share.git
+git clone --branch v1.18.0 --depth 1 https://github.com/JNPRAutomate/fw-skills-share.git
 cd fw-skills-share
 
 # Interactive: pick skills + target
@@ -32,7 +32,7 @@ cd fw-skills-share
 Flags:
 
 ```text
---all                 Select all 38 skills
+--all                 Select all 36 skills
 --skill NAME          Select a specific skill by name (repeatable)
 --family NAME         Select a whole family: parsers | srx | tooling | compliance | deployment (repeatable)
 --target WHERE        claude | codex | hermes | both | all
@@ -54,8 +54,8 @@ Examples:
 ./install.sh --all --target codex               # everything, into ~/.agents/skills
 ./install.sh --family parsers --family srx      # just the parsers + SRX playbooks
 ./install.sh --family tooling --target all      # tooling skills into all three agents
-./install.sh --family deployment --target codex # Security Director On-Prem and ClearPass deployment skills
-./install.sh --skill sd-onprem-proxmox-deploy --target claude -y
+./install.sh --family deployment --target codex # firewalls and managers on Proxmox VE and KVM
+./install.sh --skill deploy-sd-onprem-proxmox --target claude -y
 ./install.sh --skill parsing-srx-configs --skill srx-nat -y
 ./install.sh --list                             # see what's available
 ```
@@ -66,7 +66,7 @@ The skills are plain directories — copy the ones you want. Pin a release tag
 rather than the default branch so you know exactly what you're copying:
 
 ```bash
-git clone --branch v1.16.2 --depth 1 git@github.com:JNPRAutomate/fw-skills-share.git
+git clone --branch v1.18.0 --depth 1 git@github.com:JNPRAutomate/fw-skills-share.git
 
 # All of them
 cp -r fwskillsshare/skills/* ~/.claude/skills/
@@ -75,7 +75,7 @@ cp -r fwskillsshare/skills/* ~/.claude/skills/
 cp -r fwskillsshare/skills/srx-mnha ~/.claude/skills/
 
 # Security Director On-Prem deployment skill
-cp -r fwskillsshare/skills/sd-onprem-proxmox-deploy ~/.claude/skills/
+cp -r fwskillsshare/skills/deploy-sd-onprem-proxmox ~/.claude/skills/
 ```
 
 For **Codex**, copy into the user skill tree. Codex normally detects changes automatically; restart it if a new skill does not appear:
@@ -90,7 +90,7 @@ For **Hermes**, copy into your local Hermes skills tree (usually `~/.hermes/skil
 ```bash
 mkdir -p ~/.hermes/skills/devops
 cp -r fwskillsshare/skills/* ~/.hermes/skills/devops/
-hermes skills list | grep -E 'parsing-|srx-|firewall-|-ngfw-compliance|sd-onprem-'
+hermes skills list | grep -E 'parsing-|srx-|firewall-|ngfw-compliance|sd-onprem-'
 ```
 
 Skills auto-trigger when they detect vendor-specific keywords, SRX operational topics, Security Director On-Prem or Proxmox deployment requests, or PCI/HIPAA/CMMC/NIST 800-171/CIS/ISO 27001/SOC 2/DISA STIG compliance language in your messages or pasted configs.
@@ -100,7 +100,7 @@ Skills auto-trigger when they detect vendor-specific keywords, SRX operational t
 Skill *bodies* only load when a skill is invoked, but each skill's short description stays in context so the agent knows when to reach for it. If you rarely use certain skills (e.g. compliance frameworks you don't work with), you can drop just their descriptions from context while keeping them invocable, via `skillOverrides` in `~/.claude/settings.json`:
 
 ```json
-{ "skillOverrides": { "soc2-ngfw-compliance": "name-only" } }
+{ "skillOverrides": { "ngfw-compliance": "name-only" } }
 ```
 
 `"name-only"` keeps the skill listed and invocable but hides its description; `"user-invocable-only"` hides it from the model entirely (slash-command only); `"off"` hides it completely.
@@ -109,7 +109,7 @@ For **Codex**, disable an installed skill without deleting it by adding its `SKI
 
 ```toml
 [[skills.config]]
-path = "/home/you/.agents/skills/soc2-ngfw-compliance/SKILL.md"
+path = "/home/you/.agents/skills/ngfw-compliance/SKILL.md"
 enabled = false
 ```
 
@@ -126,7 +126,7 @@ Only then should it run `./install.sh --skill <name> ...` (repeatable) or `./ins
 Example prompt to paste:
 
 ```text
-Install fwskillsshare from the v1.16.2 release clone in this directory.
+Install fwskillsshare from the v1.18.0 release clone in this directory.
 Before running ./install.sh, use your interactive question tool
 (AskUserQuestion in Claude Code, request_user_input in Codex) to ask me:
 first the target (claude, codex, or hermes), then which families, then which
@@ -169,7 +169,7 @@ exact command before you run it.
 # SRX operational work (any of the SRX playbooks)
 "Help me troubleshoot this SRX destination NAT rule: hits increment, but the policy denies the translated web server session"
 
-# Compliance review (any of the seven compliance/STIG playbooks)
+# Compliance review (`ngfw-compliance` or `srx-disa-stig-compliance`)
 "Review this firewall export for PCI DSS CDE segmentation evidence and recommend policy/NAT/zone description markers"
 ```
 

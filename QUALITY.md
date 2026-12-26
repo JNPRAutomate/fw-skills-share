@@ -2,8 +2,8 @@
 
 Round-by-round review history for the skills in this repository. Summary and caveat live in the [README](./README.md#quality-and-review).
 
-**26 of the 38 skills** have passed independent technical review. The exceptions
-are `parsing-firepower-configs`, `clearpass-proxmox-deploy`, `csrx-proxmox-deploy`, `vsrx-kvm-deploy`, `srx-ips`, `srx-mnha-builder`, `srx-mnha-ipsec-builder`, `srx-inline-ipsec`, `srx-remote-access-ikev2`, and `srx-sse-ipsec-link`, which ship as drafts,
+**21 of the 36 skills** have passed independent technical review. The exceptions
+are `parsing-opnsense-configs`, `parsing-sonicwall-configs`, `parsing-checkpoint-configs`, `parsing-firepower-configs`, `deploy-clearpass-proxmox`, `deploy-csrx-proxmox`, `deploy-vsrx-kvm`, `srx-ips`, `srx-mnha-builder`, `srx-mnha-ipsec-builder`, `srx-inline-ipsec`, `srx-remote-access-ikev2`, and `srx-sse-ipsec-link`, which ship as drafts,
 while `srx-syslog-logging` and `srx-cluster-to-mnha` have not yet been through the
 two-stage review described below. The original 21
 were first reviewed on 2026-06-30, then re-reviewed on 2026-07-02 with a
@@ -19,18 +19,20 @@ commit-checking on a live vSRX 24.4R1. All findings were remediated and the four
 
 A third round on 2026-07-04/05 applied an authoring-quality pass across those original 21 skills (frontmatter, discovery keywords, secret redaction, cross-skill hand-offs, progressive disclosure into `references/` files), then closed it out with fresh clean-context retrieval tests against the restructured skills — every question had to be answerable from the SKILL.md pointers alone. The tests passed and surfaced a handful of fixes (including two operational-command syntax errors caught and corrected by live verification on vSRX 24.4R1), all remediated.
 
-The 25th skill, `srx-chassis-cluster-proxmox`, was validated on 2026-08-11 by a different method: instead of a document review, it was executed. A second chassis cluster was built from a factory template on a separate host by following the skill's own procedure, on a different Junos release (26.2R1.7) than the reference build (24.4R1.9). The run confirmed the skill's NIC-mapping rule and reth MAC formula on both releases, and **falsified its fabric-MTU claim** — forcing the fabric segment to 1500 broke nothing observable, which established that the fault is latent rather than immediate. That correction and two others were folded in before release. The throwaway cluster was destroyed afterwards.
+The 25th skill, `deploy-srx-chassis-cluster-proxmox`, was validated on 2026-08-11 by a different method: instead of a document review, it was executed. A second chassis cluster was built from a factory template on a separate host by following the skill's own procedure, on a different Junos release (26.2R1.7) than the reference build (24.4R1.9). The run confirmed the skill's NIC-mapping rule and reth MAC formula on both releases, and **falsified its fabric-MTU claim** — forcing the fabric segment to 1500 broke nothing observable, which established that the fault is latent rather than immediate. That correction and two others were folded in before release. The throwaway cluster was destroyed afterwards.
 
-The 26th skill, `srx-initial-setup`, was validated on 2026-08-25 by execution rather than document review. It was run end-to-end against a live SRX345 (`srx345-dual-ac`, Junos 21.2R3-S6.11) from factory-default state through the baseline policy stage. Both read and write paths were exercised: the gate protocol, `commit confirmed`, per-stage verification, and the confirming commit were all validated on hardware. The run found 23 defects, promoted the skill from 1.1.0 to 1.3.0 (PR #58, commit b5a4ee7), and corrected four silent failures that would have reported gaps closed while changing nothing or degrading the device. Still unvalidated on hardware: rollback-on-verification-failure, the other Branch SKUs, and all campus and datacenter platforms.
+The 26th skill, `srx-initial-setup`, was validated on 2026-08-25 by execution rather than document review. It was run end-to-end against a live SRX345 (`lab-srx345`, Junos 21.2R3-S6.11) from factory-default state through the baseline policy stage. Both read and write paths were exercised: the gate protocol, `commit confirmed`, per-stage verification, and the confirming commit were all validated on hardware. The run found 23 defects, promoted the skill from 1.1.0 to 1.3.0 (PR #58, commit b5a4ee7), and corrected four silent failures that would have reported gaps closed while changing nothing or degrading the device. Still unvalidated on hardware: rollback-on-verification-failure, the other Branch SKUs, and all campus and datacenter platforms.
 
 | Family | Skills | Reviewed |
 |--------|-------:|:--------:|
-| Config parsers | 5 | 4 / 5 |
-| SRX operational playbooks | 19 | 11 / 19 |
-| NGFW compliance and STIG playbooks | 7 | 7 / 7 |
+| Config parsers | 8 | 4 / 8 |
+| SRX operational playbooks | 18 | 10 / 18 |
+| NGFW compliance and STIG playbooks | 2 | 2 / 2 |
 | Cross-vendor tooling (audit · convert · diff) | 3 | 3 / 3 |
-| Security management and NAC deployment | 4 | 1 / 4 |
-| **Total** | **38** | **26 / 38** |
+| Deployment on hypervisors | 5 | 2 / 5 |
+| **Total** | **36** | **21 / 36** |
+
+`ngfw-compliance` merges the six per-framework compliance skills that had each passed this review. It completed its own two-stage review on 2026-12-24: an independent content comparison against the six old skills (by a fresh Claude session, not Codex), then 26 application tests in isolated sessions. Graded blind, it passed 15 of 18 inherited scenarios where the old skills passed 10. Method, open miss and limits: [the merge record](https://github.com/mechubsec/fwskillsshare/blob/main/docs/skill-tests/2026-12-24-ngfw-compliance-merge.md).
 
 The later `srx-disa-stig-compliance` addition completed an independent review on
 2026-07-22. That review verified the NIST checklist 657 / DISA Y25M01 artifact,
@@ -39,7 +41,7 @@ conservative status/evidence behavior, Junos schema paths and source conflicts,
 installer integration, and synthetic behavior/mutation fixtures. All findings
 were remediated and re-reviewed cleanly.
 
-`sd-onprem-proxmox-deploy` was added later and was not part of the 2026-06-30,
+`deploy-sd-onprem-proxmox` was added later and was not part of the 2026-06-30,
 2026-07-02, or 2026-07-04/05 review rounds. It passed the repository's
 portable-package and runtime-intake validation, and was promoted to **v1.0.0**
 on 2026-08-05 after the maintainer ran the full deployment to completion three
@@ -66,6 +68,12 @@ silent). `parsing-srx-configs` **v1.4.0** and `firewall-best-practices-audit`
 `scripts/check-audit-rule-contract.py`. Two catalog gaps found in the same run —
 no check for a rule name contradicting its configured action, and none for
 plaintext threat-feed transport — remain open.
+
+The three parsers added on 2026-12-24 are drafts. `parsing-checkpoint-configs` and
+`parsing-sonicwall-configs` are **untested on real exports**: they were built from public
+documentation, checked by an independent agent, and tried only on made-up examples.
+`parsing-opnsense-configs` was also checked read-only against
+[one small lab firewall](https://github.com/mechubsec/fwskillsshare/blob/main/docs/skill-tests/2026-12-24-parsing-opnsense-configs-live-read-only.md).
 
 `srx-license-signature-maintenance` was added on 2026-07-31 and promoted to
 **v1.0.0** on 2026-08-05. It passed portable-package, runtime-intake, installer,
@@ -98,9 +106,9 @@ survive comparison, and that a package install with no active IDP policy is
 never reported as active enforcement. Each of those assertions was
 mutation-checked.
 
-`clearpass-proxmox-deploy` was added on **2026-08-13** and is one of the skills
+`deploy-clearpass-proxmox` was added on **2026-08-13** and is one of the skills
 here that have **not** been through any independent review round. It ships at
-**v0.2.7 (draft)**: the deploy procedure was executed end-to-end once, on
+**v0.2.8 (draft)**: the deploy procedure was executed end-to-end once, on
 ClearPass **6.14.0.371380** as a C1000V on Proxmox VE 9.2, and the day-2
 reference (licensing, HTTPS certificate import, REST API) was confirmed against
 that same appliance on 2026-08-15/16. Every claim in its Gotchas is either from

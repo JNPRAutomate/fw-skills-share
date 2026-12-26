@@ -97,6 +97,20 @@ General rules that apply to every section:
   `(src_zones, dst_zones, src_addresses, dst_addresses, applications/apps + services, action)`
   — addresses compared by **value**, apps by **canonical** key, zones normalized per Part 2.
   Honor `negate_source`/`negate_destination`. Not `name` and not `_rule_index`.
+  `unexpressed_conditions` is part of the match: same vendor and the same strings pair;
+  different lists are different rules. Across vendors the strings cannot be compared, so
+  report the rule as `not-comparable`, never `unchanged`. With no other difference the verdict is `INCONCLUSIVE`.
+  Across vendors, a policy for a server behind destination or static NAT may name the
+  original address on one side and the translated one on the other (SRX, ASA 8.3+ and
+  OPNsense match the translated address; PAN-OS and SonicWall the original; FortiGate the
+  VIP object, or the mapped address with central NAT). Use the NAT rules to map both to the
+  same server address **and port** before pairing. One public address can forward
+  different ports to different servers, so `any` service on it is not `any` on one server.
+  With central NAT off, a FortiGate deny that does not name the VIP blocks VIP traffic only
+  with `match-vip enable`; if the parse does not show that setting, its effect on VIPs is
+  `not-comparable`.
+  If a side's vendor, version or NAT mode is not settled by this list, report the rule as
+  `not-comparable`; with no other difference the verdict is `INCONCLUSIVE`.
 - **Change-attrs** (same tuple, ≥1 differs → `changed`): `log_start`, `log_end` (logging
   on/off), `security_profiles` (the AV/URL/IDP/etc. map) and `profile_group`, `description`,
   `schedule`, `disabled` (enabled vs disabled), `tags`, `source_users`, `url_categories`.
@@ -109,10 +123,13 @@ General rules that apply to every section:
 
 ### nat_rules
 - **Identity:** the **match + translation** —
-  `(type, src_zones, dst_zones, src_addresses, dst_addresses)` matched by value, combined with
+  `(type, src_zones, dst_zones, src_addresses, dst_addresses, services)` matched by value, combined with
   the translation result (`translated_src` {type, addresses}, `translated_dst`,
   `translated_port`). Not `name`.
-- **Change-attrs:** any difference in `translated_src`/`translated_dst`/`translated_port`
+  Treat `unexpressed_conditions` as for security_policies. If one side's parse has no
+  `services` key at all (made before the field existed), leave `services` out of the identity,
+  list the matched service as `not-comparable`, and never report `EQUIVALENT`.
+- **Change-attrs:** `disabled`; any difference in `translated_src`/`translated_dst`/`translated_port`
   (e.g. interface-PAT vs a dynamic-ip-pool, or a different pool), or in the matched zones/
   addresses while the rest holds. Type change (source vs static) is an identity change →
   `added`/`removed` pair.

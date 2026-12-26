@@ -1,5 +1,10 @@
 [
   {
+    "name": "parsing-checkpoint-configs",
+    "family": "parsers",
+    "reviewed": false
+  },
+  {
     "name": "parsing-cisco-configs",
     "family": "parsers",
     "reviewed": true
@@ -15,9 +20,19 @@
     "reviewed": true
   },
   {
+    "name": "parsing-opnsense-configs",
+    "family": "parsers",
+    "reviewed": false
+  },
+  {
     "name": "parsing-palo-configs",
     "family": "parsers",
     "reviewed": true
+  },
+  {
+    "name": "parsing-sonicwall-configs",
+    "family": "parsers",
+    "reviewed": false
   },
   {
     "name": "parsing-srx-configs",
@@ -71,11 +86,6 @@
   },
   {
     "name": "srx-advpn",
-    "family": "srx",
-    "reviewed": true
-  },
-  {
-    "name": "srx-chassis-cluster-proxmox",
     "family": "srx",
     "reviewed": true
   },
@@ -135,32 +145,7 @@
     "reviewed": true
   },
   {
-    "name": "pci-ngfw-compliance",
-    "family": "compliance",
-    "reviewed": true
-  },
-  {
-    "name": "hipaa-ngfw-compliance",
-    "family": "compliance",
-    "reviewed": true
-  },
-  {
-    "name": "cmmc-nist-800-171-ngfw-compliance",
-    "family": "compliance",
-    "reviewed": true
-  },
-  {
-    "name": "cis-controls-ngfw-compliance",
-    "family": "compliance",
-    "reviewed": true
-  },
-  {
-    "name": "iso27001-ngfw-compliance",
-    "family": "compliance",
-    "reviewed": true
-  },
-  {
-    "name": "soc2-ngfw-compliance",
+    "name": "ngfw-compliance",
     "family": "compliance",
     "reviewed": true
   },
@@ -170,23 +155,28 @@
     "reviewed": true
   },
   {
-    "name": "clearpass-proxmox-deploy",
+    "name": "deploy-clearpass-proxmox",
     "family": "deployment",
     "reviewed": false
   },
   {
-    "name": "sd-onprem-proxmox-deploy",
+    "name": "deploy-sd-onprem-proxmox",
     "family": "deployment",
     "reviewed": true
   },
   {
-    "name": "csrx-proxmox-deploy",
+    "name": "deploy-csrx-proxmox",
     "family": "deployment",
     "reviewed": false
   },
   {
-    "name": "vsrx-kvm-deploy",
+    "name": "deploy-vsrx-kvm",
     "family": "deployment",
     "reviewed": false
+  },
+  {
+    "name": "deploy-srx-chassis-cluster-proxmox",
+    "family": "deployment",
+    "reviewed": true
   }
 ]
