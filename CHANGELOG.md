@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.18.0 — Deployment skills renamed
+
+- **Breaking, deployment skills renamed** to `deploy-<what>-<where>`, so they sort together and the name says what goes where. Only names, versions and cross-references changed, not the guidance:
+  - `sd-onprem-proxmox-deploy` → `deploy-sd-onprem-proxmox` (1.2.5)
+  - `clearpass-proxmox-deploy` → `deploy-clearpass-proxmox` (0.2.8)
+  - `csrx-proxmox-deploy` → `deploy-csrx-proxmox` (0.1.6)
+  - `vsrx-kvm-deploy` → `deploy-vsrx-kvm` (0.1.2)
+  - `srx-chassis-cluster-proxmox` → `deploy-srx-chassis-cluster-proxmox` (1.2.4)
+
+  **The old copies are deleted from existing installs on the next installer run**, after the renamed skill is in place if it was selected; otherwise the installer prints the command to install it. `--skill <old name>` fails naming the new one. Update prompts and scripts that use the old names.
+- **srx-policy** (1.4.3), **srx-initial-setup** (1.4.7), **srx-cluster-to-mnha** (1.0.7), **srx-syslog-logging** (1.1.5): point to the new names.
+
+## 1.17.0 — Check Point, SonicWall and OPNsense draft parsers; one compliance skill
+
+The three new parsers are **untested drafts**: Check Point and SonicWall have never seen a real export, and OPNsense was checked against one lab firewall only. Review everything they produce. **Breaking:** the six compliance skills are now one; read the first entry before you run the installer again.
+
+- **Breaking, ngfw-compliance** (1.0.0, new): one skill replaces `pci-ngfw-compliance`, `hipaa-ngfw-compliance`, `cmmc-nist-800-171-ngfw-compliance`, `cis-controls-ngfw-compliance`, `iso27001-ngfw-compliance` and `soc2-ngfw-compliance`, which are removed. The shared workflow, runtime intake, evidence rules and checks live in its `SKILL.md`; each framework's guide, control mapping, assessment workflow and sources load on demand from `references/<framework>/`, with repetition removed from the guides. New: a table of who assesses each framework and what a firewall configuration cannot show. Corrected wrong ISO and CIS control numbers and refreshed the CMMC and HIPAA status notes. **The six old skills are deleted from existing installs on the next installer run**, after the replacement is in place if it was selected; the installer now prints which skill replaces each removed one and the command to install it (unless it is installed in that run or already present), and `--skill <retired name>` fails naming the successor. The removed `srx-idp*` skills now name `srx-ips` the same way. `srx-disa-stig-compliance` (1.0.4) stays separate and now lists the new skill in `related_skills`. `--family compliance` installs two skills instead of seven.
+- **Families**: `srx-chassis-cluster-proxmox` moved from `srx` to `deployment`, next to the other skills that build guests on a hypervisor. `--family srx` no longer installs it; `--family deployment` and `--all` do. Its name and content are unchanged, and installed copies stay.
+- **parsing-checkpoint-configs** (0.1.2, new untested draft): Check Point R80+ management exports to the shared schema: ordered and inline layers, negated cells, VPN-only rules, automatic NAT, access roles and incomplete exports. Written from Check Point documentation and tested on synthetic exports only; no real export has been parsed.
+- **parsing-sonicwall-configs** (0.1.2, new untested draft): SonicWall SonicOS 7 API JSON and CLI exports to the shared schema: per-zone-pair rule order, deny versus discard, built-in objects, NAT, and filters such as Geo-IP. `.exp` files are detected and not parsed. SonicOS 6.5 and 8 field shapes and Policy Mode are not covered. Written from SonicWall documentation and tested on synthetic exports only; no real export has been parsed.
+- **parsing-opnsense-configs** (0.1.2, new untested draft): OPNsense `config.xml` and REST API JSON to the shared schema: legacy and new-style rules, quick versus last-match order, automatic rules, aliases, port forwards and outbound NAT. pfSense files are detected and refused. Written from the OPNsense 26.7.11 source and tested on synthetic configs; the only real check was read-only against one small lab firewall on 26.7.5, no production config. The shared schema accepts `opnsense` as a source vendor.
+- **firewall-config-conversion** (1.1.1), **firewall-best-practices-audit** (1.4.0), **firewall-config-diff** (1.1.0): accept Check Point, SonicWall and OPNsense as sources, and route Firepower to its own parser. Conversion *to* the three new vendors is not supported.
+- **Published servers**: the conversion, audit and diff skills now say whether each vendor matches a policy before or after destination NAT. SRX, ASA 8.3+ and OPNsense match the real server; PAN-OS and SonicWall the public address. Where that is not verified (Check Point, Firepower), conversion makes the rule a manual item and the diff is `INCONCLUSIVE`.
+- **Shared schema**: policies and NAT rules gain `unexpressed_conditions`, a list of match conditions the schema has no field for, so a rule that is narrower than it looks says so. NAT rules gain `services` (the port matched before translation) and `disabled`; without them a port-443 forward read as forwarding every port. `dynamic_source.kind` gains `unresolved`, and `source_vendor` gains `opnsense`. The five parsing skills fill the new NAT fields, and the audit, diff and conversion skills use all of them: such a rule is never a deny-all, a duplicate or a shadowing rule, a wide-open allow is reported as heuristic with the condition quoted, and conversion emits it commented out as a manual item. The diff verdict can now be `INCONCLUSIVE`.
+- **Parser corrections** found in the same review: ASA twice NAT lists the destination as mapped then real, and a server published on ASA or by FMC auto NAT is now recorded by the port clients connect to; FortiGate central SNAT `orig-port` is a source port; FMC `sourcePorts` no longer count as services.
+- **Lab names**: skills, evals and test records name lab devices by role (`lab-vsrx-1`) instead of by their real hostnames. Patch bumps for the six skills involved; no guidance changed.
+
 ## 1.16.2 — Installer safety, agent-guided install and release checks
 
 - **All 38 skills**: patch version bump. The unattended runtime-intake clause (#157) and the feed-precedence note in `srx-dynamic-ip-feed` (#159) had landed without one, so two different contents shared each version number.
@@ -247,7 +274,7 @@ NAT, host-inbound-traffic, and only then the daemon.
 **The statement's absence is not the same as `disable`, and the skills no longer
 gate on its presence.** The validation run set out to confirm that Junos 24 and
 later require it, and did not reproduce that: `srx345` on 24.2R2-S5.3 and
-`vsrx-ci` on 24.4R1.9 carry no `system processes` configuration at all, run
+`lab-vsrx-2` on 24.4R1.9 carry no `system processes` configuration at all, run
 `ntpd`, and hold a selected peer at `reach 377` with sub-millisecond offset.
 Three 24.4 devices that were *not* synchronizing looked like corroboration until
 the path was checked — all three had no default route and returned
@@ -338,7 +365,7 @@ Emits the existing shared schema unchanged. Firepower's Prefilter → Mandatory 
 - **`.sfo` bundles and PDF policy reports are refused, not half-parsed** — undocumented for third-party parsing, so support cannot be claimed under the repository's evidence rule.
 - Ships **outside** the two-stage review, disclosed in README and QUALITY.md. Roughly 30% of the endpoint material carries inline `[unverified]` markers: cisco.com returned HTTP 403 to automated access, so sourcing fell back to DevNet and community documentation, and the reference separates what was attempted from what was actually consulted.
 
-**srx-initial-setup** reclassified as reviewed — **26 of 29** skills, up from 25. Validation was by execution rather than document review, on the precedent already set by `srx-chassis-cluster-proxmox`: an end-to-end run against a live SRX345 (`srx345-dual-ac`, Junos 21.2R3-S6.11, 2026-08-25) exercising both read and write paths, which found 23 defects and promoted the skill 1.1.0 → 1.3.0. Rollback-on-verification-failure, the other Branch SKUs, and all campus and datacenter platforms remain unvalidated on hardware. The catalog had still been describing the skill at 1.0.0 with no device validation performed.
+**srx-initial-setup** reclassified as reviewed — **26 of 29** skills, up from 25. Validation was by execution rather than document review, on the precedent already set by `srx-chassis-cluster-proxmox`: an end-to-end run against a live SRX345 (`lab-srx345`, Junos 21.2R3-S6.11, 2026-08-25) exercising both read and write paths, which found 23 defects and promoted the skill 1.1.0 → 1.3.0. Rollback-on-verification-failure, the other Branch SKUs, and all campus and datacenter platforms remain unvalidated on hardware. The catalog had still been describing the skill at 1.0.0 with no device validation performed.
 
 Catalog accuracy: skill counts corrected to the measured 29 across README, SKILLS.md, QUALITY.md, and a hardcoded literal in `scripts/check-installer.py` that reported a count it never computed. A second README count statement was contradicting the first, and its exceptions list had been understating what has not been reviewed.
 

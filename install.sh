@@ -36,10 +36,13 @@ set -euo pipefail
 # Skill inventory
 # BEGIN generated-inventory
 declare -a PARSERS=(
+    "parsing-checkpoint-configs"
     "parsing-cisco-configs"
     "parsing-firepower-configs"
     "parsing-fortinet-configs"
+    "parsing-opnsense-configs"
     "parsing-palo-configs"
+    "parsing-sonicwall-configs"
     "parsing-srx-configs"
 )
 
@@ -54,7 +57,6 @@ declare -a SRX=(
     "srx-ipsec-hub-spoke"
     "srx-license-signature-maintenance"
     "srx-advpn"
-    "srx-chassis-cluster-proxmox"
     "srx-syslog-logging"
     "srx-ips"
     "srx-mnha-builder"
@@ -72,20 +74,16 @@ declare -a TOOLING=(
 )
 
 declare -a COMPLIANCE=(
-    "pci-ngfw-compliance"
-    "hipaa-ngfw-compliance"
-    "cmmc-nist-800-171-ngfw-compliance"
-    "cis-controls-ngfw-compliance"
-    "iso27001-ngfw-compliance"
-    "soc2-ngfw-compliance"
+    "ngfw-compliance"
     "srx-disa-stig-compliance"
 )
 
 declare -a DEPLOYMENT=(
-    "clearpass-proxmox-deploy"
-    "sd-onprem-proxmox-deploy"
-    "csrx-proxmox-deploy"
-    "vsrx-kvm-deploy"
+    "deploy-clearpass-proxmox"
+    "deploy-sd-onprem-proxmox"
+    "deploy-csrx-proxmox"
+    "deploy-vsrx-kvm"
+    "deploy-srx-chassis-cluster-proxmox"
 )
 # END generated-inventory
 
@@ -100,7 +98,48 @@ declare -a RETIRED_SKILLS=(
     "srx-idp-triage"
     "srx-custom-signature-builder"
     "srx-idp"
+    "pci-ngfw-compliance"
+    "hipaa-ngfw-compliance"
+    "cmmc-nist-800-171-ngfw-compliance"
+    "cis-controls-ngfw-compliance"
+    "iso27001-ngfw-compliance"
+    "soc2-ngfw-compliance"
+    "sd-onprem-proxmox-deploy"
+    "clearpass-proxmox-deploy"
+    "csrx-proxmox-deploy"
+    "vsrx-kvm-deploy"
+    "srx-chassis-cluster-proxmox"
 )
+
+# The skill that replaced a retired one, printed when the retired copy is
+# removed so nobody loses guidance without being told where it went. Prints
+# nothing for a skill that was withdrawn outright. A case statement, not an
+# associative array: macOS still ships bash 3.2.
+retired_successor() {
+    case "$1" in
+        srx-idp-triage|srx-custom-signature-builder|srx-idp)
+            echo "srx-ips"
+            ;;
+        pci-ngfw-compliance|hipaa-ngfw-compliance|cmmc-nist-800-171-ngfw-compliance|cis-controls-ngfw-compliance|iso27001-ngfw-compliance|soc2-ngfw-compliance)
+            echo "ngfw-compliance"
+            ;;
+        sd-onprem-proxmox-deploy)
+            echo "deploy-sd-onprem-proxmox"
+            ;;
+        clearpass-proxmox-deploy)
+            echo "deploy-clearpass-proxmox"
+            ;;
+        csrx-proxmox-deploy)
+            echo "deploy-csrx-proxmox"
+            ;;
+        vsrx-kvm-deploy)
+            echo "deploy-vsrx-kvm"
+            ;;
+        srx-chassis-cluster-proxmox)
+            echo "deploy-srx-chassis-cluster-proxmox"
+            ;;
+    esac
+}
 
 TOTAL_SKILLS=$((
     ${#PARSERS[@]} +
@@ -116,10 +155,10 @@ GITHUB_REPO="JNPRAutomate/fw-skills-share"
 # Never point this at a branch or HEAD -- validate_ref() below refuses anything
 # that isn't a vX.Y.Z tag, so a moving ref can't slip in via this default either.
 #
-# NOTE: When cutting a new release, update this to the release tag (e.g. v1.16.2).
+# NOTE: When cutting a new release, update this to the release tag (e.g. v1.18.0).
 # The checksum manifest (skills/CHECKSUMS.sha256) was added after v1.7.0, so
 # this must point to a tag that includes the manifest.
-GITHUB_REF_DEFAULT="v1.16.2"
+GITHUB_REF_DEFAULT="v1.18.0"
 GITHUB_REF="$GITHUB_REF_DEFAULT"
 CLAUDE_SKILLS_DIR="${HOME}/.claude/skills"
 CODEX_SKILLS_DIR="${HOME}/.agents/skills"
@@ -147,6 +186,7 @@ fi
 # Global variables
 TEMP_DIR=""
 SELECTED_SKILLS=()
+RETIRED_REQUESTED=()
 INSTALL_TARGETS=()
 EXPLICIT_DIR=""
 REF_EXPLICIT=false
@@ -785,16 +825,40 @@ remove_retired_skills() {
         return 0
     fi
 
-    local retired
+    local retired successor note
+    local -a pending_successors=()
     for retired in "${RETIRED_SKILLS[@]}"; do
         local retired_path="$target_dir/$retired"
         if [[ -d "$retired_path" ]]; then
+            successor=$(retired_successor "$retired")
+            # The replacement was selected but did not install: keep the old copy
+            # rather than leave the user with neither.
+            if [[ -n "$successor" && "$MODE" == "install" && ! -e "$target_dir/$successor" ]] \
+                && contains_element "$successor" ${SELECTED_SKILLS[@]+"${SELECTED_SKILLS[@]}"}; then
+                echo -e "  ${C_YELLOW}•${C_RESET} kept retired skill: $retired ($successor did not install)"
+                continue
+            fi
             if rm -rf "$retired_path"; then
-                echo -e "  ${C_YELLOW}•${C_RESET} removed retired skill: $retired"
+                note=""
+                [[ -n "$successor" ]] && note=" (replaced by $successor)"
+                echo -e "  ${C_YELLOW}•${C_RESET} removed retired skill: $retired$note"
+                # Offer the replacement unless it is already there.
+                if [[ -n "$successor" && "$MODE" == "install" ]] \
+                    && [[ ! -e "$target_dir/$successor" ]] \
+                    && ! contains_element "$successor" ${pending_successors[@]+"${pending_successors[@]}"}; then
+                    pending_successors+=("$successor")
+                fi
             else
                 echo -e "  ${C_RED}✗${C_RESET} could not remove retired skill: $retired" >&2
             fi
         fi
+    done
+
+    local ref_flag=""
+    [[ "$REF_EXPLICIT" == true ]] && ref_flag=" --ref $GITHUB_REF"
+    for successor in ${pending_successors[@]+"${pending_successors[@]}"}; do
+        echo -e "  ${C_YELLOW}•${C_RESET} $successor replaces the retired skill(s) above and is not installed here. Install it with:"
+        printf '      ./install.sh --skill %s --dir %q%s\n' "$successor" "$target_dir" "$ref_flag"
     done
 }
 
@@ -829,12 +893,21 @@ while [[ $# -gt 0 ]]; do
                 echo -e "${C_RED}Error: --skill requires a skill name${C_RESET}" >&2
                 exit 1
             fi
-            if ! skill_exists "$2"; then
-                echo -e "${C_RED}Error: Unknown skill '$2'${C_RESET}" >&2
-                exit 1
+            if skill_exists "$2"; then
+                SELECTED_SKILLS+=("$2")
+                shift 2
+                continue
             fi
-            SELECTED_SKILLS+=("$2")
-            shift 2
+            # A retired name is not "unknown": it is refused when installing,
+            # with its successor, and accepted when uninstalling (the retired
+            # copy is removed on every run anyway).
+            if contains_element "$2" "${RETIRED_SKILLS[@]}"; then
+                RETIRED_REQUESTED+=("$2")
+                shift 2
+                continue
+            fi
+            echo -e "${C_RED}Error: Unknown skill '$2'${C_RESET}" >&2
+            exit 1
             ;;
         --family)
             if [[ -z "${2:-}" ]]; then
@@ -928,8 +1001,21 @@ done
 # Main execution
 print_banner
 
+# Installing a retired skill by name cannot work: say what replaced it.
+if [[ "$MODE" == "install" && ${#RETIRED_REQUESTED[@]} -gt 0 ]]; then
+    for retired_name in "${RETIRED_REQUESTED[@]}"; do
+        retired_successor_name=$(retired_successor "$retired_name")
+        if [[ -n "$retired_successor_name" ]]; then
+            echo -e "${C_RED}Error: '$retired_name' was retired and is now '$retired_successor_name'. Run the same command with --skill $retired_successor_name instead.${C_RESET}" >&2
+        else
+            echo -e "${C_RED}Error: '$retired_name' was retired and is no longer shipped.${C_RESET}" >&2
+        fi
+    done
+    exit 1
+fi
+
 # Determine skill selection
-if [[ ${#SELECTED_SKILLS[@]} -eq 0 ]]; then
+if [[ ${#SELECTED_SKILLS[@]} -eq 0 && ${#RETIRED_REQUESTED[@]} -eq 0 ]]; then
     if [[ "$NON_INTERACTIVE" == true ]]; then
         # With -y and no selection, install all
         read -r -a SELECTED_SKILLS <<< "$(get_all_skills)"
@@ -940,7 +1026,7 @@ if [[ ${#SELECTED_SKILLS[@]} -eq 0 ]]; then
 fi
 
 # Remove duplicates from selected skills
-set_selected_skills_sorted "${SELECTED_SKILLS[@]}"
+set_selected_skills_sorted ${SELECTED_SKILLS[@]+"${SELECTED_SKILLS[@]}"}
 
 # Determine install targets
 if [[ -n "$EXPLICIT_DIR" ]]; then
@@ -980,10 +1066,7 @@ declare -i failed=0
 for target in "${INSTALL_TARGETS[@]}"; do
     echo -e "${C_CYAN}Target: $target${C_RESET}"
 
-    # Runs for install and uninstall alike, regardless of what was selected.
-    remove_retired_skills "$target"
-
-    for skill in "${SELECTED_SKILLS[@]}"; do
+    for skill in ${SELECTED_SKILLS[@]+"${SELECTED_SKILLS[@]}"}; do
         if [[ "$MODE" == "install" ]]; then
             if install_skill "$skill" "$SKILLS_SOURCE" "$target"; then
                 ((installed++)) || true
@@ -1008,6 +1091,10 @@ for target in "${INSTALL_TARGETS[@]}"; do
             fi
         fi
     done
+
+    # Runs for install and uninstall alike, regardless of what was selected.
+    # After the loop, so a replacement is in place before the old copy goes.
+    remove_retired_skills "$target"
 
     echo ""
 done

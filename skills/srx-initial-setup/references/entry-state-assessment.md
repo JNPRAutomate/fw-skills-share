@@ -49,7 +49,7 @@ show chassis cluster status
 
 **Source:** Verified live in `skills/srx-license-signature-maintenance/references/licensing.md` (this repository).
 
-Establishes whether the device is part of a cluster. If cluster membership is found, this skill stops and routes to `srx-chassis-cluster-proxmox` or `srx-mnha`.
+Establishes whether the device is part of a cluster. If cluster membership is found, this skill stops and routes to `deploy-srx-chassis-cluster-proxmox` or `srx-mnha`.
 
 ### Phone-home ZTP (auto-image-upgrade)
 
@@ -172,7 +172,7 @@ Presence of vendor-shipped configuration elements. For **Branch platforms only**
 - Per-interface host-inbound-traffic under `untrust` permitting HTTPS/DHCP/TFTP (**not** SSH — SSH is not permitted from untrust in the factory default)
 - DHCP pools named `junosDHCPPool1` / `junosDHCPPool2` under `access address-assignment`
 
-**Hardware-verified on SRX345** (`srx345-dual-ac`, Junos 21.2R3-S6.11, 2026-08-25). Do not read `untrust` host-inbound-traffic at the zone level — the factory default configures it per-interface, and the zone-level path does not exist.
+**Hardware-verified on SRX345** (`lab-srx345`, Junos 21.2R3-S6.11, 2026-08-25). Do not read `untrust` host-inbound-traffic at the zone level — the factory default configures it per-interface, and the zone-level path does not exist.
 
 **Campus and datacenter platforms** (SRX1600, SRX4120, SRX4300, SRX4700, SRX5000 series) do **not** ship this configuration. On those platforms, `factory-default` means a different shipped state; consult platform-specific documentation or classify as `bare` if zeroized.
 
@@ -221,7 +221,7 @@ When a device shows **both** factory-default remnants **and** operator configura
 If `show chassis cluster status` reports cluster membership, **stop**. Cluster formation is out of scope for this skill.
 
 Route to:
-- `srx-chassis-cluster-proxmox` for Proxmox-hosted lab clusters
+- `deploy-srx-chassis-cluster-proxmox` for Proxmox-hosted lab clusters
 - `srx-mnha` for Multi-Node High Availability in production environments
 
 This skill covers the **single-node case** and the **pre-cluster baseline only**. A device already in a cluster requires cluster-aware configuration workflows that this skill does not provide.
