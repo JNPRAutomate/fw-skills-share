@@ -30,7 +30,8 @@ set security ipsec vpn vpn-1 bind-interface st0.0
 set security ipsec vpn vpn-1 ike gateway gw-01
 set security ipsec vpn vpn-1 ike ipsec-policy ipsec-pol-1
 set security ipsec vpn vpn-1 traffic-selector ts-1 local-ip 0.0.0.0/0
-set security ipsec vpn vpn-1 traffic-selector ts-1 remote-ip 0.0.0.0/0
+# the spoke supernet; 0.0.0.0/0 would let any spoke propose any prefix (route hijack, see SKILL.md)
+set security ipsec vpn vpn-1 traffic-selector ts-1 remote-ip 192.168.0.0/16
 ```
 
 ## IKE-ID and group-IKE-ID expectations
@@ -43,7 +44,8 @@ set security ipsec vpn vpn-1 traffic-selector ts-1 remote-ip 0.0.0.0/0
 - **Seeded PSK:** the hub derives a per-IKE-ID key from the seed. Read it on the
   hub per spoke with `show security ike pre-shared-key gateway-name gw-01
   user-id spoke-01.autovpn-01.example`, and give it to that spoke only (out of
-  band, never in the repo). The `secrets` entry on the spoke is keyed to the
+  band, never in the repo). The user runs this at the console, never the agent or
+  an MCP tool, and does not paste the output: it prints a live key. The `secrets` entry on the spoke is keyed to the
   hub's ID.
 - Use a unique IKE ID per device; blocklists and seeded keys both operate per
   IKE ID.
@@ -86,7 +88,7 @@ NAT is in the path.
 ## Traffic selector and route-based interplay
 
 - The Linux side here is policy-based: it proposes its own `local_ts` and
-  `remote_ts`. The hub's configured `0.0.0.0/0` / `0.0.0.0/0` selector is
+  `remote_ts`. The hub's configured `local-ip 0.0.0.0/0` / `remote-ip 192.168.0.0/16` selector is
   **narrowed** to what the spoke proposes; `show security ipsec traffic-selector
   interface-name st0.0` shows the narrowed result per IKE ID.
 - The hub inserts ARI (`ARI-TS`) routes via `st0.0` for the spoke's `local_ts`

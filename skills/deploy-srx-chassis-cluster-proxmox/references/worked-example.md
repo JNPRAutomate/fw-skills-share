@@ -92,7 +92,7 @@ interfaces {
     }
     reth1 {
         redundant-ether-options { redundancy-group 1; }
-        unit 0 { family inet { address 192.168.1.91/24; } }
+        unit 0 { family inet { address 192.0.2.91/24; } }
     }
 }
 ```
@@ -123,13 +123,13 @@ Redundant-ethernet Information:
 
 `show chassis cluster statistics` — control-link heartbeats sent and received advancing roughly in step with **zero errors**, fabric probes both sent and received, and runtime-object counters moving on the primary (session creates, closes and changes). Received counts of zero on the primary are expected: the primary sends state, the secondary receives it.
 
-`show interfaces fab0 | match MTU` — `MTU: 9014` at layer 2 and `9000` for inet. This is the check that proves the underlying bridge accepted jumbo frames.
+`show interfaces fab0 | match MTU` — `MTU: 9014` at layer 2 and `9000` for inet. This shows only what Junos provisioned, not that the bridge carries jumbo frames; check the segment MTU on the hypervisor (`ip -d link show BRIDGE`).
 
 On the hypervisor, `bridge fdb show | grep -i '00:10:db'` returns the reth virtual MACs learned on the primary's taps:
 
 ```
-00:10:db:ff:20:01 dev tap221i3 vlan 1   master vmbr0
-00:10:db:ff:20:02 dev tap221i4 vlan 284 master vmbr7
+00:10:db:ff:20:01 dev tap101i3 vlan 1   master vmbr0
+00:10:db:ff:20:02 dev tap101i4 vlan 284 master vmbr7
 ```
 
 ## Two known deviations
@@ -138,7 +138,7 @@ This build is healthy, not exemplary. Both of the following are real and should 
 
 **Redundancy-group priorities are 100 and 1, not symmetric.** It works: if node 0 loses a monitored interface its priority drops to zero and node 1, at priority 1, takes over. But the margin is as thin as it can be while still functioning, and node 1 can never preempt back. A sibling cluster on the same host uses 200 and 100. **Prefer 200/100.** The wide split here is historical, not a design decision worth reproducing.
 
-**Both nodes raise a minor alarm: "Rescue configuration is not set."** Benign, and the only reason an automated health check returns `warn` rather than `pass` on this cluster. Clear it with:
+**Both nodes raise a minor alarm: "Rescue configuration is not set."** Benign, and the only reason an automated health check returns `warn` rather than `pass` on this cluster. Clear it, once the running config is known-good and the operator approves, with:
 
 ```
 request system configuration rescue save

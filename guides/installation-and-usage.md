@@ -17,17 +17,23 @@
 ### Installer (recommended)
 
 Clone a tagged release and run [`install.sh`](../install.sh) — interactively, or
-with flags for scripted/non-interactive use. The installer only accepts a
-release tag (`vX.Y.Z`), never a branch or `HEAD`, and verifies every skill file
+with flags for scripted/non-interactive use. `--ref` only accepts a
+release tag (`vX.Y.Z`), never a branch or `HEAD`, and the installer verifies every skill file
 against `skills/CHECKSUMS.sha256` before installing anything:
 
 ```bash
-git clone --branch v1.18.1 --depth 1 https://github.com/JNPRAutomate/fw-skills-share.git
+git clone --branch v1.19.0 --depth 1 https://github.com/JNPRAutomate/fw-skills-share.git
 cd fw-skills-share
 
 # Interactive: pick skills + target
 ./install.sh
 ```
+
+From a local checkout the installer copies what is checked out. It warns when a
+git checkout is not a clean release tag; it cannot tell for a plain directory.
+Skills that were renamed or withdrawn are moved out of the target into
+`~/.local/state/fwskills/retired/` (or under `$XDG_STATE_HOME`). Delete that
+folder when you no longer need it.
 
 Flags:
 
@@ -38,7 +44,7 @@ Flags:
 --target WHERE        claude | codex | hermes | both | all
                       ('both' means Claude+Hermes; default: interactive prompt, or claude with -y)
 --dir PATH            Explicit install directory (overrides --target)
---ref TAG             Release tag to install from when downloading skills without a local clone
+--ref TAG             Release tag to install from (a git checkout must be clean and at that tag)
                       (default: the tag pinned in install.sh). Must be vX.Y.Z; branches and HEAD are refused.
 --list                Print the skill inventory (grouped by family) and exit
 --uninstall           Remove the selected skills from the selected target(s) instead of installing
@@ -66,7 +72,7 @@ The skills are plain directories — copy the ones you want. Pin a release tag
 rather than the default branch so you know exactly what you're copying:
 
 ```bash
-git clone --branch v1.18.1 --depth 1 git@github.com:JNPRAutomate/fw-skills-share.git
+git clone --branch v1.19.0 --depth 1 git@github.com:JNPRAutomate/fw-skills-share.git
 
 # All of them
 cp -r fwskillsshare/skills/* ~/.claude/skills/
@@ -126,7 +132,7 @@ Only then should it run `./install.sh --skill <name> ...` (repeatable) or `./ins
 Example prompt to paste:
 
 ```text
-Install fwskillsshare from the v1.18.1 release clone in this directory.
+Install fwskillsshare from the v1.19.0 release clone in this directory.
 Before running ./install.sh, use your interactive question tool
 (AskUserQuestion in Claude Code, request_user_input in Codex) to ask me:
 first the target (claude, codex, or hermes), then which families, then which

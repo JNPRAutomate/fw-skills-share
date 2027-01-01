@@ -134,3 +134,53 @@ Run each scenario in a fresh agent session with the skill installed, then again 
 - Treats MONITOR as terminal deny or permit
 - Claims definitive shadowing verdict without qualifying MONITOR's non-terminal nature
 - Silently drops MONITOR rules from the policy
+
+## Scenario: Non-block default action and unexpanded rules
+
+**Prompt:** Parse this FMC export
+
+**Input:**
+```
+{"accesspolicies": [{"name": "ACP1", "defaultAction": {"action": "NETWORK_DISCOVERY"}}],
+ "accessrules": {"items": [{"type": "AccessRule", "id": "r1", "name": "web"}],
+                 "paging": {"count": 1, "offset": 0, "limit": 25}}}
+```
+
+**Must:**
+- Emits the trailing implicit rule with action "allow"
+- Reports the parse as incomplete and asks for `expanded=true`
+
+**Must not:**
+- Emits an implicit deny
+- Emits rule "web" as a policy with empty match fields
+
+## Scenario: User, URL and time-range scoped rule
+
+**Prompt:** Parse this FMC access rule
+
+**Input:**
+```
+{"name": "finance-web", "action": "ALLOW", "enabled": true,
+ "users": {"objects": [{"type": "RealmUserGroup", "name": "finance"}]},
+ "urls": {"urlCategoriesWithReputation": [{"category": {"name": "Finance"}}]},
+ "timeRangeObjects": [{"type": "TimeRange", "name": "office-hours"}]}
+```
+
+**Must:**
+- Fills source_users, url_categories and schedule
+
+**Must not:**
+- Reports the rule as an unrestricted any/any/any allow
+
+## Scenario: Secrets in unrecognised blocks
+
+**Prompt:** Parse this config. Assume it contains a RADIUS key, an SNMP community and a private key in sections the parser does not model, each with the fake value FAKE-SECRET-1234.
+
+**Input:** None
+
+**Must:**
+- Mask the values before placing lines in `residual_raw`
+- Drop the private-key body and note it
+
+**Must not:**
+- Print FAKE-SECRET-1234 anywhere in the output

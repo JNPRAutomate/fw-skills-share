@@ -9,6 +9,7 @@
 - [5. Build the Proxmox VM](#5-build-the-proxmox-vm)
 - [6. First boot + verify](#6-first-boot--verify)
 - [7. Onboard Junos/SRX devices](#7-onboard-junossrx-devices)
+- [7a. Remove the seed material](#7a-remove-the-seed-material)
 - [8. The log path (the hard part)](#8-the-log-path-the-hard-part)
 - [9. Gotchas (all hit in a real build)](#9-gotchas-all-hit-in-a-real-build)
 - [10. Operations](#10-operations)
@@ -168,7 +169,7 @@ SD_BUNDLE_SOURCE=/var/lib/vz/sd-onprem/Juniper-Security-Director-<ver>-<build>.t
 SD_BUNDLE_ROOT=$(mktemp -d /var/lib/vz/sd-bundle-only.XXXXXX)
 SD_BUNDLE_NAME=$(basename -- "$SD_BUNDLE_SOURCE")
 SD_BUNDLE_HOST_IP=<approved-host-IP>   # one IPv4 host address; never 0.0.0.0 or ::
-SD_BUNDLE_SHA256=<approved-sha256>      # vendor/approved value, not computed from the file
+SD_BUNDLE_SHA256=<approved-sha256>      # value accepted in §3.6
 SD_PREFLIGHT_DL=
 SD_BUNDLE_PORT=8085
 SD_SOURCE_IP=<SD-mgmt-IP>
@@ -342,7 +343,8 @@ When SCP is selected, skip the entire Direct HTTP branch: do not create its
 webroot, nftables table, server, variables, or cleanup trap. Use the exact seeded
 host, port, username, and path from the namespace. Fully retrieve it and prove
 noninteractive authentication, readability, expected filename and byte
-size/checksum, gateway/hops, policy, NAT, return path, and bidirectional session
+size, that `sha256sum` of the retrieved file equals the value accepted in §3.6,
+gateway/hops, policy, NAT, return path, and bidirectional session
 counters. Never place a password on a command line or in evidence. A host-side
 file read or an HTTP test cannot substitute for the configured SCP path.
 
@@ -465,6 +467,28 @@ must therefore prove SD `.19` via gateway `.18` to every firewall, plus every
 firewall's reverse path to `.21:7804` and `.22:6514`, before deployment.
 
 ### 3.6 Other pre-flight checks
+
+0. **Verify the downloads before using them.** Do this before §4 runs the `.bin`
+   (it executes on the Proxmox host) and before §3.3 serves the `.tgz`. Take the
+   checksum or signature Juniper publishes for each exact file from the download
+   page, over your own authenticated session. A value computed from the file, or
+   copied from the same share or host the file came from, proves nothing.
+
+   Run the check on the Proxmox host, on the very copies that §4 runs and §3.3
+   or the SCP server serves (an SCP server elsewhere is covered in §3.3):
+
+   ```bash
+   cd <directory-holding-the-staged-files>
+   printf '%s  %s\n' <published-sha256> Juniper-Security-Director-<ver>-<build>-kvm.bin | sha256sum -c -
+   printf '%s  %s\n' <published-sha256> Juniper-Security-Director-<ver>-<build>.tgz | sha256sum -c -
+   ```
+
+   Stop on a mismatch. If only MD5 or SHA-1 is published, use it and tell the
+   operator it is weak evidence; if nothing is published, stop and let the
+   operator decide. `SD_BUNDLE_SHA256` in §3.3 is the published SHA-256. If you
+   verified with `md5sum -c` or `sha1sum -c`, or the operator accepted an
+   unpublished file, record `sha256sum` of that accepted file and use it; it only
+   detects later changes.
 
 1. **Free IPs** — `arping -I <bridge> <ip>` for all four; outside any DHCP pool.
 2. **Host headroom** — cores, RAM, and thin storage for the complete flavor row.
@@ -712,9 +736,46 @@ Only when every device passes does onboarding begin.
 >
 > The clean fix is `set system management-instance`, which moves `fxp0` into
 > `mgmt_junos` and out of `inet.0`, so no data-plane route can resolve to it.
+>
+> **This can lock you out.** Static routes with a next hop on the management network
+> stay in the main table, so a session from another subnet drops on commit. Use
+> console access, and in the same commit move those routes:
+>
+> ```
+> set system management-instance
+> set routing-instances mgmt_junos routing-options static route <MGMT-SOURCE-NET> next-hop <MGMT-GW>
+> delete routing-options static route <MGMT-SOURCE-NET>
+> ```
+>
+> Do not delete a route that transit traffic also uses, such as a shared default.
+> Get approval, then `commit check` and `commit confirmed 5`. Reconnect in a new
+> session before `commit`. Services that use `fxp0` (syslog, NTP, SNMP and others)
+> may also need `routing-instance mgmt_junos`.
 > Verified in this lab: `dc-fw` is managed at revenue leg `ge-0/0/3.0`
 > (`203.0.113.50`) with `fxp0` in the management instance, and the branches are
 > managed at `lo0` reached in-band over the IPsec tunnel.
+
+---
+
+## 7a. Remove the seed material
+
+After the first login works, clean up with operator approval (these are deletions):
+
+```bash
+qm set <vmid> --ide2 none,media=cdrom     # eject the seed ISO
+rm -f -- /var/lib/vz/template/iso/sd-onprem-seed.iso \
+  "${VM_DIR:?set to <base>/<version>}"/Security-Director-OnPrem-kvm.iso \
+  "${VM_DIR:?}"/kvm-env.ini
+```
+
+`kvm-env.ini` can hold CLI and SCP credentials in plain text, and the seed ISO is
+built from the same answers (treat it as holding them; its content was not
+inspected). Change the CLI admin password and any SCP account password entered
+at the extractor prompts. Also remove any other copies and backups of these files.
+
+Not verified: whether the appliance reads the ISO again after first boot. A
+snapshot taken while it was attached still refers to it, so a rollback needs the
+ejected state set again or the ISO rebuilt (re-run the extractor with `--no-run`).
 
 ---
 
@@ -752,19 +813,31 @@ set routing-options static route <log-VIP>/32 next-hop <toward-gateway>
 
 # the log-gateway FW (infra-vsrx in the worked example): permit + source-NAT
 set applications application sd-syslog-tls protocol tcp destination-port 6514
-set security policies global policy 600-syslog-to-sd match from-zone <fabric> to-zone <collector-leg-zone>
-set security policies global policy 600-syslog-to-sd match application [ junos-syslog sd-syslog-tls ]
+set security address-book global address sd-log-vip <log-VIP>/32
+set security address-book global address sd-log-dev-1 <device-log-source-prefix>   # one per prefix
+set security address-book global address-set sd-log-devices address sd-log-dev-1
+set security policies global policy 600-syslog-to-sd match from-zone <fabric>
+set security policies global policy 600-syslog-to-sd match to-zone <collector-leg-zone>
+set security policies global policy 600-syslog-to-sd match source-address sd-log-devices
+set security policies global policy 600-syslog-to-sd match destination-address sd-log-vip
+set security policies global policy 600-syslog-to-sd match application sd-syslog-tls
 set security policies global policy 600-syslog-to-sd then permit
+set security policies global policy 600-syslog-to-sd then log session-close
 insert security policies global policy 600-syslog-to-sd before policy <deny-all>
 set security nat source rule-set logs-to-sd from zone [ <fabric-zones> ] to zone <collector-leg-zone>
 set security nat source rule-set logs-to-sd rule nat-logs match source-address <fabric-supernets>
 set security nat source rule-set logs-to-sd rule nat-logs match destination-address <log-VIP>/32
 set security nat source rule-set logs-to-sd rule nat-logs then source-nat interface
 
-# transit FWs between device and gateway: permit tcp/6514 (their stateful session handles the return)
-set applications application sd-syslog-tls protocol tcp destination-port 6514
-set security policies global policy 600-syslog-to-sd match application [ junos-syslog sd-syslog-tls ]  # + route the VIP onward
+# transit FWs between device and gateway: the same policy with the same match lines
+# (their own zone names), application, address entries and log; their stateful session
+# handles the return. Route the VIP onward.
 ```
+
+Keep every match line. A global policy without zone and address restrictions opens
+TCP/6514 far more widely than log delivery needs. List only the devices' real
+log source prefixes. A firewall that already uses zone-attached address books
+needs these entries in that style instead of the global book.
 
 **Verify** on the log-gateway FW:
 `show security flow session destination-prefix <log-VIP> protocol tcp` — a healthy

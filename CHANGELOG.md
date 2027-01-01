@@ -1,5 +1,87 @@
 # Changelog
 
+## 1.19.0 — Safer device steps, closer parsing and conversion
+
+**New device steps in this release were not tested on a device.** This includes the new apply, confirm, undo, rollback and recovery steps. The one exception: the added IDP global policy and AutoVPN certificate lines passed a commit check on vSRX 26.2R1.7, with nothing committed. Try the steps on a lab device first.
+
+- Contributing: a checklist for promoting a draft skill to v1.0.0.
+- Records and examples use documentation addresses and placeholders, and `just lint` checks for private lab identifiers (`deploy-sd-onprem-proxmox` 1.2.11, `deploy-srx-chassis-cluster-proxmox` 1.2.10, `firewall-best-practices-audit` 1.5.5, `srx-syslog-logging` 1.1.10, `srx-dynamic-ip-feed` 1.1.8).
+- `install.sh`: renamed or withdrawn skill folders are now moved to a backup instead of deleted; a local git checkout that is not a clean release is reported, and `--ref` is refused when the checkout cannot satisfy it.
+
+- `srx-license-signature-maintenance`: corrected the shell-history advice, and added how to read install status and what rollback exists for AppID and IDP.
+
+- `deploy-sd-onprem-proxmox`, `deploy-clearpass-proxmox`: check vendor images against the published checksum or signature before running or writing them.
+- `srx-license-signature-maintenance`: record the offline bundle source and checksum, and recheck before and after each transfer.
+- `ngfw-compliance`: added CMMC Level 2 POA&M eligibility limits and 3.13.7 split tunneling; added PCI DSS 1.4.3, 1.4.5, 10.5.1 and 10.6 rows with the log retention minimum.
+- `srx-disa-stig-compliance`: the V-223215 decision text now follows the check's allowance for documented accounts.
+- `deploy-vsrx-kvm`: the rugged-box redeploy flow now verifies the new SSH host key over the serial console, and configuration archival to the host uses a restricted upload-only account.
+- `deploy-sd-onprem-proxmox`: the log-gateway policy now matches zones, device addresses and the log VIP; added a step to remove the seed ISO and `kvm-env.ini` and change the passwords.
+- `deploy-clearpass-proxmox`: marked the API findings as single-build observations and added token handling guidance.
+- `srx-mnha-builder`: shared-ICL host-inbound is now set on the transport interface, with a peer-only filter for the local loopback.
+- `srx-mnha-ipsec-builder`: repeats the IKE host-inbound entry on an interface that has its own host-inbound list.
+
+- **srx-remote-access-ikev2** (0.1.5): Secure Connect no longer saves passwords by default; JIMS certificate validation expected.
+- **srx-nat** (1.1.11): persistent NAT modes explained, narrower example, documentation address ranges.
+- **srx-policy** (1.4.7), **srx-syslog-logging** (1.1.9): NGWF profile limits stated; syslog TLS example names a trusted CA.
+- **srx-initial-setup** (1.4.12), **srx-dynamic-ip-feed** (1.1.7): host-key checking kept on; revocation caution beside the command.
+- **srx-autovpn-full-tunnel** (1.2.9): dead-peer detection in the hub skeleton, supernet selector in the strongSwan example, corrected equal-cost default-route wording.
+- **srx-ipsec-hub-spoke** (1.0.11): scoped and logged tunnel policies, corrected equal-cost default-route wording.
+- **srx-advpn** (1.1.12): spokes set the hub `remote-identity`.
+- **srx-inline-ipsec** (0.1.3): separate keys per layer, scoped and logged policies.
+- **All skills** (patch version bump): text found in configs, logs, web pages and tool output is treated as data, not instructions. The package check requires the rule in every `SKILL.md`.
+- **srx-ips**: attaching a missing IDP policy is an approved change that adds one leaf to a permit policy; each signature needs a verdict before enforcement.
+- **srx-policy**: verification blocks contain only read commands.
+- **srx-remote-access-ikev2**, **srx-autovpn-full-tunnel**: seeded pre-shared keys are read by the user at the console only.
+- **srx-mnha-builder**, **srx-mnha-ipsec-builder**: confirm secrets are redacted before reading configuration; any rescue save needs approval.
+- **srx-cluster-to-mnha**, **deploy-srx-chassis-cluster-proxmox**: rescue saves need a known-good confirmation and approval.
+- **parsing-cisco-configs**, **parsing-firepower-configs**, **parsing-fortinet-configs**, **parsing-palo-configs**, **parsing-srx-configs**: mask secrets before residual capture.
+- **srx-policy** (1.4.4), **firewall-config-conversion** (1.1.5), **firewall-best-practices-audit** (1.5.3), **srx-initial-setup** (1.4.10): unified policies replace deprecated AppFW; the IPv6 Content Security guidance says the separate rule is uninspected.
+- **srx-remote-access-ikev2** (0.1.2): release-qualified `junos-ike` table; branch SRX is no longer ruled out for Secure Connect.
+- **srx-mnha** (1.4.6): the OSPF signal-route pattern keeps the protected loopback out of OSPF.
+- **deploy-csrx-proxmox** (0.1.7): low throughput is no longer called a baseline; adds root authentication, an approval gate for offload changes and evals.
+- **srx-dynamic-ip-feed** (1.1.5): says what feed expiry does to block and allow lists; the Security Director workaround is marked unverified, needs sign-off, and validates the feed server certificate.
+- **deploy-srx-chassis-cluster-proxmox** (1.2.7): corrected the RG hold-down default and removed a jumbo-frame claim the check cannot support.
+- **srx-mnha-builder** (0.2.13), **srx-mnha** (1.4.5): encrypted-ICL verification uses the `ha-link-encryption` form.
+- **srx-advpn** (1.1.10): per-spoke static gateways are described as static hub-and-spoke without shortcuts, not as an ADVPN fix.
+- **srx-cluster-to-mnha** (1.0.8): a redundancy group with a routed uplink and gateway LANs becomes one hybrid SRG; the worked example now includes the ICL zone and encryption it claims.
+- **deploy-vsrx-kvm** (0.1.3): the recovery job never deletes the stored host configuration.
+- **Confirming a pending commit** (srx-mnha-builder 0.2.12, srx-ips 0.1.12, srx-mnha-ipsec-builder 0.1.10, srx-syslog-logging 1.1.7, and the shared apply steps): use `confirm_commit` or `confirm_junos_change_set`, never a re-sent config; corrected how the server is identified.
+- **Undo files** (srx-mnha-builder, srx-mnha-ipsec-builder): restore changed values, and test an undo after its stage, not before.
+- **Impact warnings** (srx-advpn 1.1.9, srx-ipsec-hub-spoke 1.0.9, srx-autovpn-full-tunnel 1.2.6, srx-mnha 1.4.4, srx-mpls-in-flow 1.0.11): SA clears, restarts, the VRRP failover test, `peers-synchronize` and packet mode now state what they affect.
+- **deploy-srx-chassis-cluster-proxmox** (1.2.6): change the per-NIC firewall flag on cluster NICs only and keep the rule file.
+- **deploy-sd-onprem-proxmox** (1.2.7): device removal needs approval and a 403 is a stop; log the shadowing policy instead of deleting it.
+- **Apply steps** (srx-advpn 1.1.8, srx-ipsec-hub-spoke 1.0.8, srx-autovpn-full-tunnel 1.2.5, srx-nat 1.1.9, srx-mnha 1.4.3, srx-mpls-in-flow 1.0.10, srx-dynamic-ip-feed 1.1.4): a shared confirmed-commit procedure, with what it does not cover; VPN skills move spoke routes into the tunnel last.
+- **deploy-srx-chassis-cluster-proxmox** (1.2.5): approval per phase, snapshot and host backup, a confirmed commit for cluster configuration, and a rollback section.
+- **srx-syslog-logging** (1.1.6): the management-instance note warns about lockout.
+- **deploy-sd-onprem-proxmox** (1.2.6): the `management-instance` note says how to keep management access.
+- **srx-mnha-ipsec-builder** (0.1.9): without confirmed commit on the server, the user applies Phase A at the CLI.
+- **firewall-config-diff** (1.1.3): a reorder that changes what happens to traffic is counted; a PAN-OS App-ID or other application match paired with a port match is a change; inspection on one side only is a change; anything affecting traffic that could not be compared gives `INCONCLUSIVE`, not `EQUIVALENT`.
+- **firewall-best-practices-audit** (1.5.2): remediation snippets edit the rule in place and remove `any`, warn before changes that can cut off access, remove only exact duplicates, and disable SNMP communities on FortiGate. The worked example is one ordered block with the deny last. DH groups 22-24 count as weak.
+- **srx-initial-setup** (1.4.9): the `untrust` host-inbound check reads zone and interface level and keeps `dhcp` on DHCP clients; the management example no longer uses a WAN port; `configured` means no open gaps, with a new gap for permit-any policies; root is verified on the console, with a root SSH login gap; IPv6 screen statements are under `ip`.
+- **firewall-config-conversion** (1.1.4): one rule for every target against matching more than the source (users, URL categories, applications, schedules, negation, monitor-only rules). The ASA emitter keeps the destination zone, PAN-OS output sets the intrazone default, FortiGate NAT no longer adds a policy, and the ASA NAT section and SRX disabled-rule forms are corrected.
+- **parsing-firepower-configs** (0.2.10): marks `MONITOR` rules as non-terminal.
+- **parsing-srx-configs** (1.4.6): takes zones from global policies and marks them, reads excluded addresses and per-interface host-inbound settings.
+- **parsing-palo-configs** (1.1.10): reads the security rule type (`intrazone`, `interzone`).
+- **parsing-firepower-configs** (0.2.9): extracts users, URL categories, time ranges and dynamic objects from access rules. The FMC field names are not verified.
+- **parsing-cisco-configs** (1.1.10): shared schema adds `_global` and `interface_host_inbound`.
+- **parsing-fortinet-configs** (1.1.10): shared schema update.
+- **parsing-checkpoint-configs** (0.1.3): shared schema update.
+- **parsing-sonicwall-configs** (0.1.3): shared schema update.
+- **parsing-opnsense-configs** (0.1.3): shared schema update.
+- **firewall-best-practices-audit** (1.5.1): host-inbound checks evaluate per-interface settings; global policies with zones are handled as global.
+- **firewall-config-diff** (1.1.2): compares per-interface host-inbound settings.
+- **firewall-config-conversion** (1.1.3): handles per-interface host-inbound settings.
+- **srx-ips** (0.1.11): the global policy example that attaches an IDP policy now includes the zone and address matches, and says that zones are `match from-zone` and `match to-zone`. Local models guessed `match source-zone`, which Junos does not have.
+- **srx-autovpn-full-tunnel** (1.2.4): shows the IKE lines for certificate authentication, until now only in `srx-advpn`.
+- The new lines in both skills passed a commit check on vSRX 26.2R1.7 (nothing committed).
+- **parsing-srx-configs** (1.4.5): reads `security policies default-policy` instead of always appending a deny, and handles `apply-groups` by asking for `display inheritance` output or marking the parse incomplete.
+- **parsing-fortinet-configs** (1.1.9): a policy with no `set action` line is a deny, the FortiOS default.
+- **parsing-palo-configs** (1.1.9): reads overridden `intrazone-default` and `interzone-default` rules, and places Panorama shared post-rules after device-group post-rules.
+- **parsing-firepower-configs** (0.2.8): maps every default-action value, and flags API pulls made without `expanded=true`. The value list is not verified against an on-prem FMC.
+- **firewall-config-diff** (1.1.1): matches implicit default rules by zone and reports a different action as a change.
+- **firewall-config-conversion** (1.1.2): reports a source default that differs from the target default as a manual item.
+- **firewall-best-practices-audit** (1.5.0): new check `SEC-DEFAULT-PERMIT` for a default policy that permits.
+
 ## 1.18.1 — DNS and NTP with a management instance, standalone installer fix
 
 - **srx-initial-setup** (1.4.8): on a device with `system management-instance`, DNS and NTP servers reached through the management port need `routing-instance mgmt_junos`. Without it, a plain `name-server` commits cleanly and names do not resolve. The stage reference now gives both forms and how to check them. Juniper's DNS guide says the option is not supported on SRX, while in the lab it worked on SRX1600, SRX440 and vSRX and failed on SRX345: the skill states both. The NTP form comes from Juniper's documentation and has not been tested on an SRX in the lab.
