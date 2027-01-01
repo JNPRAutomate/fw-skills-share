@@ -90,15 +90,44 @@ Include only when ICL transport is **shared**:
 set interfaces lo0 unit <ICL_LO_UNIT> family inet address <LOCAL_ICL_IP>/32
 set security zones security-zone <ICL_ZONE> interfaces lo0.<ICL_LO_UNIT>
 set routing-options static route <PEER_ICL_IP>/32 next-hop <ICL_PEER_NEXTHOP>
-set security zones security-zone <ICL_TRANSPORT_ZONE> host-inbound-traffic system-services high-availability
-set security zones security-zone <ICL_TRANSPORT_ZONE> host-inbound-traffic protocols bfd
+set security zones security-zone <ICL_TRANSPORT_ZONE> interfaces <ICL_HA_IFL> host-inbound-traffic system-services high-availability
+set security zones security-zone <ICL_TRANSPORT_ZONE> interfaces <ICL_HA_IFL> host-inbound-traffic system-services ping
+set security zones security-zone <ICL_TRANSPORT_ZONE> interfaces <ICL_HA_IFL> host-inbound-traffic protocols bfd
+set firewall family inet filter MNHA-ICL-GUARD term PEER from source-address <PEER_ICL_IP>/32
+set firewall family inet filter MNHA-ICL-GUARD term PEER from destination-address <LOCAL_ICL_IP>/32
+set firewall family inet filter MNHA-ICL-GUARD term PEER then accept
+set firewall family inet filter MNHA-ICL-GUARD term NOT-PEER from destination-address <LOCAL_ICL_IP>/32
+set firewall family inet filter MNHA-ICL-GUARD term NOT-PEER then discard
+set firewall family inet filter MNHA-ICL-GUARD term REST then accept
+set interfaces <SEGMENT_IFD> unit <SEGMENT_UNIT> family inet filter input MNHA-ICL-GUARD
+```
+
+Include only when ICL transport is **shared**, the transport segment's role is **upstream** and mode is
+**routing or hybrid** (without it BGP stops on this interface):
+
+```junos
+set security zones security-zone <ICL_TRANSPORT_ZONE> interfaces <ICL_HA_IFL> host-inbound-traffic protocols bgp
 ```
 
 Include only when ICL transport is **shared** and **encrypted**:
 
 ```junos
-set security zones security-zone <ICL_TRANSPORT_ZONE> host-inbound-traffic system-services ike
+set security zones security-zone <ICL_TRANSPORT_ZONE> interfaces <ICL_HA_IFL> host-inbound-traffic system-services ike
 ```
+
+Rules for shared transport (not lab-tested in this form):
+
+- Open these services on the transport interface only, never on the whole zone.
+- Interface-level `host-inbound-traffic` overrides the zone level for that
+  interface. Repeat on it every `system-services` and `protocols` entry it relied
+  on from the zone: those in the baseline and those this stage adds for its
+  segment (`ping`, plus `bgp` and `bfd` for an upstream segment where the
+  conditions below apply). A zone-level entry added later, such as IKE for a VPN,
+  also has to be added here. If the zone uses `all` or `except`, stop and ask the
+  user for the explicit list.
+- `<SEGMENT_IFD>` and `<SEGMENT_UNIT>` here are those of the transport segment.
+- Keep the `REST` term: without it the filter drops all other traffic on the
+  interface.
 
 Always include (ICL zone host-inbound rules):
 
@@ -373,7 +402,8 @@ set protocols bgp group <BGP_GROUP> export <EXPORT_POLICY>
 
 ## Undo Files
 
-Undo files delete only what their corresponding stage **adds** relative to the baseline. Pre-existing configuration that a stage merely re-states (reused interfaces, zones, BGP groups) is never removed by an undo.
+Undo files delete what their corresponding stage **adds** relative to the baseline and restore
+what it **changes**. Pre-existing configuration that a stage merely re-states (reused interfaces, zones, BGP groups) is never removed by an undo.
 
 Apply undo files in **reverse stage order** (undo-stage3, undo-stage2, undo-stage1) when rolling back.
 
@@ -384,6 +414,16 @@ For each line in the stage file (in reverse order):
 2. Find the shortest prefix that does not exist in the baseline
 3. Write `delete <prefix>` to the undo file
 4. Skip the line if it already existed in the baseline
+
+**Changed values:** if a line replaces a single-valued leaf that the baseline sets to another
+value (for example a BGP `local-address`), do not write a `delete` for it. Write the baseline
+`set` line instead, which restores the old value. If you cannot tell whether the leaf takes one
+value or several, stop (Blocking).
+
+Shared ICL: the undo must remove every interface-level `host-inbound-traffic` line
+the stage added, including the repeated ones, or the zone-level settings stay
+overridden on that interface. Remove the filter and its attachment in the same
+commit.
 
 ### Example
 
@@ -431,6 +471,8 @@ Walk this checklist after writing all stage files. Any **Blocking** item means s
 - [ ] ICL IPs are not identical on both nodes
 - [ ] If ICL transport is **dedicated**: both ICL IPs are in the same subnet
 - [ ] If ICL transport is **shared**: neither node's ICL loopback IP sits inside the transport segment's subnet
+- [ ] If ICL transport is **shared**: the transport interface has no other input filter or filter list in baseline (if it has, stop and merge the two with the user)
+- [ ] If ICL transport is **shared**: the transport interface's rendered host-inbound list contains everything that applied to it from the zone level
 - [ ] Activeness priorities are not equal on both nodes
 - [ ] If ICL transport is **dedicated** and the ICL interface exists in baseline: it has no other configuration (no other units, addresses, or zone assignments)
 - [ ] If ICL transport is **dedicated** and the ICL interface is in a zone in baseline: the zone name matches `pair.icl.zone` (or is not present at all)
@@ -488,6 +530,7 @@ Walk this checklist after writing all stage files. Any **Blocking** item means s
 
 - [ ] If `config_model` is `grid` (four-node-style): confirm the user wants it; the flat form is the default and sufficient for two nodes
 - [ ] If ICL transport is **shared** (or the ICL traverses other networks) and not encrypted: session state crosses a shared segment in clear text
+- [ ] If ICL transport is **shared** and the transport zone faces an untrusted network (`untrust`, internet-facing): the HA and BFD listeners (and IKE) are reachable on that interface from that network; recommend a dedicated ICL, and require encryption or an explicit acceptance
 - [ ] If deployment mode is **switching or hybrid** and no `monitor_interfaces`: VIP will not move on uplink loss
 - [ ] If deployment mode is **switching or hybrid** and no activeness-probe: consider adding one to avoid dual-active on ICL loss (see srx-mnha pitfall 8)
 - [ ] If `pair.bgp.transit_subnets` is empty (in routing/hybrid mode): return traffic to on-transit sources may black-hole (see srx-mnha pitfall 21)
@@ -500,7 +543,7 @@ Walk this checklist after writing all stage files. Any **Blocking** item means s
 
 ### Tell the User (informational, no gate)
 
-- [ ] If ICL transport is **shared**: HA/BFD (and IKE if encrypted) host-inbound is opened on the transport zone
+- [ ] If ICL transport is **shared**: HA/ping/BFD (and IKE if encrypted) host-inbound is opened on the transport interface, and an input filter limits traffic to the local ICL loopback to the peer
 - [ ] If ICL is **encrypted**: both nodes need the `junos-ike` package (`show version` for "JUNOS ike") and the same PSK set by the user on the IKE policy before the baseline is taken
 - [ ] If ICL interface or data segment interface/zone already exists in baseline with matching config: it is reused (not replaced)
 - [ ] If deployment mode is **switching or hybrid**: failover visibility is understood: without `use-virtual-mac` the ARP mapping changes to the new active node's physical MAC via gratuitous ARP (neighbors must accept GARP; check stale ARP caches, DAI); with `use-virtual-mac` a virtual MAC moves between switch ports (check MAC-move limits, port-security, DAI, storm-control)

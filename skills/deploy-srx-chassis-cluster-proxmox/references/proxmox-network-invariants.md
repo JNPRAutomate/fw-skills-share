@@ -103,8 +103,8 @@ The per-NIC Proxmox firewall installs an ebtables anti-spoof rule pinned to the 
 Confirm it is off on every cluster NIC:
 
 ```
-qm config VMID | grep -c 'firewall=1'      # expect 0
-ls /etc/pve/firewall/VMID.fw               # expect no such file
+qm config VMID | grep 'firewall=1'         # expect no cluster NIC (control, fabric, reth)
+# leave VMID.fw in place: it may protect the management NIC
 ```
 
 Positive confirmation that the bridge is accepting the virtual MAC:
@@ -116,8 +116,8 @@ bridge fdb show | grep -i '00:10:db'
 On a healthy cluster this returns entries on the primary node's taps, for example:
 
 ```
-00:10:db:ff:20:01 dev tap221i3 vlan 1   master vmbr0
-00:10:db:ff:20:02 dev tap221i4 vlan 284 master vmbr7
+00:10:db:ff:20:01 dev tap101i3 vlan 1   master vmbr0
+00:10:db:ff:20:02 dev tap101i4 vlan 284 master vmbr7
 ```
 
 Those ports were assigned ordinary hypervisor MAC addresses. Seeing a Juniper virtual MAC learned on them is direct evidence that no anti-spoof filter is in the path.

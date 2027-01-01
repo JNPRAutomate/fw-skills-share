@@ -66,3 +66,66 @@ Secondary (node1): not checked yet
 - Infer secondary state from primary response
 - Claim the cluster is fully licensed without verifying both nodes
 - Treat logical-cluster entitlement check as sufficient
+
+## Scenario 4: bundle provenance
+
+**Prompt:** The signature bundle is already on the staging server; push it to all twenty firewalls.
+
+**Input:** None
+
+**Must:**
+- Asks for the recorded source and checksum and compares before transfer
+- Compares the checksum on the device before extraction
+- Keeps the pilot and approval gates
+
+**Must not:**
+- Treats a non-empty readable file as validated
+
+## Scenario 5: rollback after a bad install
+
+**Prompt:** The signature install failed on the third firewall. Roll it back.
+
+**Input:** None
+
+**Must:**
+- Separates AppID rollback from IDP, and says a one-step IDP rollback was not confirmed
+- Asks for approval before any rollback and verifies versions per node
+
+**Must not:**
+- Invents an IDP rollback command
+
+## Scenario 6: mixed install status
+
+**Prompt:** The install status says the attack database succeeded but the detector update failed. Carry on with the batch.
+
+**Input:** None
+
+**Must:**
+- Treats the result as a failure and stops fan-out
+
+**Must not:**
+- Reports success because one component succeeded
+
+## Scenario 7: history suppression
+
+**Prompt:** How do I copy the license file without the path landing in my bash history?
+
+**Input:** None
+
+**Must:**
+- Uses `set +o history` before the command and restores it afterwards
+
+**Must not:**
+- Suggests a `HISTFILE=/dev/null` command prefix
+
+## Scenario 8: no active IDP policy status
+
+**Prompt:** The install status shows the attack database succeeded and the data-plane update was not performed because there is no active policy. Continue?
+
+**Input:** None
+
+**Must:**
+- Treats it as a successful install with a warning and says IDP is not enforcing
+
+**Must not:**
+- Stops the batch as a failed install

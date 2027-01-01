@@ -37,8 +37,8 @@ Active-risk, order, logging, exposure, shadow, redundancy, and overlap checks
 use `enabled_explicit_rules`. Cleanup/state checks use `explicit_rules` or
 `disabled_explicit_rules` as their entries specify. Reference and object-usage
 checks exclude `implicit_rules` and must state whether disabled explicit rules
-count as references. No check emits a finding against an implicit rule or
-compares it with an explicit rule. `implicit_rules` are consulted only to
+count as references. Only SEC-DEFAULT-PERMIT emits a finding against an implicit
+rule, and no check compares one with an explicit rule. Otherwise `implicit_rules` are consulted only to
 describe effective enforcement where a vendor default applies; they never
 provide explicit logging or satisfy an explicit-rule requirement.
 
@@ -48,7 +48,9 @@ For comparison checks, partition `enabled_explicit_rules` into a vendor
 evaluation population before sorting by numeric `_rule_index`:
 
 - SRX uses root/`_logical_system`/`_tenant`, then a separate population for each
-  concrete zone pair; global `any`→`any` policy is a distinct later phase.
+  concrete zone pair; global policy (`_global: true`, or `any`→`any` zones) is a distinct
+  later phase in which zones are match fields. A global rule is a fallback for a zone pair
+  only when its zones are `any` or include that pair.
 - PAN-OS uses `_vsys` and the parser's complete merged Panorama/local order;
   source/destination zones are match fields, not separate rulebases.
 - FortiGate uses `_vdom`; zones remain match fields in the VDOM rulebase.
@@ -73,6 +75,8 @@ schema has no generic phase/origin field, so do not invent one.
 
 - SEC-ANY-ANY — enabled explicit permit rule with any source AND any destination AND any service — `enabled_explicit_rules[].{src_addresses, dst_addresses, services, applications, dynamic_applications, action}` — CRITICAL (HIGH if logged) — definitive. A rule counts as unrestricted only when **every narrowing field** is any, empty, or absent: `applications`, `services`, `dynamic_applications`, `url_categories`, `app_groups`, `source_users`, `schedule`, `unexpressed_conditions`. A rule scoped by `dynamic_applications` is not an any/any/any rule. If `unexpressed_conditions` is the **only** thing narrowing the rule, still report it: HIGH, heuristic, quoting the condition (it may exclude almost nothing, such as one port or country). For this check only, an `any-ipv4` or `any-ipv6` address counts as any; for SEC-NO-DENY-ALL it does not.
 
+- SEC-DEFAULT-PERMIT — the fallback for unmatched traffic permits it: an `implicit_rules` entry with `action: allow` and `src_zones`, `dst_zones`, `src_addresses` and `dst_addresses` all any (SRX `default-policy permit-all`, an overridden PAN-OS `interzone-default`, an FMC allow-type default action) — `implicit_rules` — CRITICAL — definitive. Per-zone defaults such as the PAN-OS intrazone allow do not count. Skip it where an enabled explicit any-to-any deny, drop or reset-both, match-all as defined for SEC-NO-DENY-ALL, means no traffic reaches the fallback.
+
 - SEC-ANY-SVC — enabled explicit permit rule with any/any-service but specific src+dst — `enabled_explicit_rules[].{services, applications, action}` — MEDIUM — definitive
 
 - SEC-BROAD-SRC — enabled explicit permit with overly broad source (0.0.0.0/0 or very large supernet) — `enabled_explicit_rules[].src_addresses, address_objects` — HIGH — definitive
@@ -91,7 +95,7 @@ schema has no generic phase/origin field, so do not invent one.
 
 - SEC-DISABLED — disabled-but-present explicit rule (cleanup) — `disabled_explicit_rules` — INFO — definitive
 
-- SEC-NO-DENY-ALL — no reachable explicit logged match-all action of `deny` or `drop` at the `_rule_index` tail of each applicable enabled explicit policy context or reachable SRX global fallback; `reset-both` is not a deny alias, and an implicit vendor default can provide effective enforcement but never explicit log visibility — `enabled_explicit_rules`, `implicit_rules`, `metadata.source_vendor` — MEDIUM — heuristic. The tail rule qualifies as match-all only when every narrowing field is any/empty/absent, `dynamic_applications` and `unexpressed_conditions` included: an AppID-scoped deny at the tail is **not** a deny-all, and accepting one silences this check on a device that has none.
+- SEC-NO-DENY-ALL — no reachable explicit logged match-all action of `deny` or `drop` at the `_rule_index` tail of each applicable enabled explicit policy context or reachable SRX global fallback; `reset-both` is not a deny alias, and an implicit vendor default that denies can provide effective enforcement but never explicit log visibility (one that allows is SEC-DEFAULT-PERMIT) — `enabled_explicit_rules`, `implicit_rules`, `metadata.source_vendor` — MEDIUM — heuristic. The tail rule qualifies as match-all only when every narrowing field is any/empty/absent, `dynamic_applications` and `unexpressed_conditions` included: an AppID-scoped deny at the tail is **not** a deny-all, and accepting one silences this check on a device that has none.
 
 - SEC-NO-LOG — enabled explicit permit rule without logging — `enabled_explicit_rules[].log_end`, `enabled_explicit_rules[].log_start` — LOW (MEDIUM if broad) — definitive
 
@@ -105,13 +109,18 @@ schema has no generic phase/origin field, so do not invent one.
 
 - SEC-INBOUND-ANY — enabled explicit inbound any-from-internet permit — `enabled_explicit_rules`, `zones` — HIGH — definitive
 
+**Effective host-inbound.** The three `host_inbound` checks evaluate each set that applies: an
+`interface_host_inbound` entry replaces the zone's `host_inbound` for that interface, and the
+zone's applies to the other interfaces. `all` and `any-service` include every service not listed
+with `except`. Name the interface or zone that sets the finding, and fix it at that level.
+
 - SEC-PLAINTEXT-MGMT — plaintext management enabled (telnet or http are definitively detectable from `system.mgmt_services` and `zones[].host_inbound`; SNMPv1/v2c version detection is data-dependent — the schema carries only a boolean `snmp` with no version field, so flag/skip SNMP-version checks per the skill's graceful-degradation rule) — `system.mgmt_services`, `zones[].host_inbound` — HIGH — definitive
 
 - SEC-MGMT-DATAZONE — management services exposed to data/untrusted zones — `zones[].host_inbound` — MEDIUM — definitive
 
-- SEC-WEAK-IKE — weak IKE — DH-group (<14), encryption (3DES/DES), and authentication/integrity (MD5/SHA-1) weakness are definitively detectable from the crypto fields. IKEv1 aggressive-mode detection is data-dependent: the canonical schema carries `ike.version` but has no IKE mode/aggressive field, so skip aggressive-mode detection unless the parser captured it elsewhere (e.g. in residual/raw) — `vpn_tunnels[].ike` (`ike.proposal.dh_group`, `ike.proposal.encryption`, `ike.proposal.integrity`, `ike.version`) — HIGH — definitive
+- SEC-WEAK-IKE — weak IKE — DH group (anything outside 14-21, 31 and 32, so 22-24 count as weak; RFC 8247), encryption (3DES/DES), and authentication/integrity (MD5/SHA-1) weakness are definitively detectable from the crypto fields. IKEv1 aggressive-mode detection is data-dependent: the canonical schema carries `ike.version` but has no IKE mode/aggressive field, so skip aggressive-mode detection unless the parser captured it elsewhere (e.g. in residual/raw) — `vpn_tunnels[].ike` (`ike.proposal.dh_group`, `ike.proposal.encryption`, `ike.proposal.integrity`, `ike.version`) — HIGH — definitive
 
-- SEC-WEAK-IPSEC — weak IPsec (no PFS, weak ESP enc/auth) — `vpn_tunnels[].ipsec` (`ipsec.proposal.dh_group`, `ipsec.proposal.encryption`, `ipsec.proposal.integrity`) — MEDIUM — definitive
+- SEC-WEAK-IPSEC — weak IPsec (no PFS, a PFS group outside 14-21, 31 and 32, or weak ESP enc/auth) — `vpn_tunnels[].ipsec` (`ipsec.proposal.dh_group`, `ipsec.proposal.encryption`, `ipsec.proposal.integrity`) — MEDIUM — definitive
 
 - SEC-PSK-WEAK — reused/weak PSK indicators where visible — `vpn_tunnels[].ike.psk` — MEDIUM — heuristic
 

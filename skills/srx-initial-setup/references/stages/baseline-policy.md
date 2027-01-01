@@ -24,7 +24,7 @@ A usable Branch SRX requires:
 - This is not application-aware. The baseline uses port-based applications (HTTP, HTTPS, DNS) because AppID signatures, dynamic applications, and deep inspection are out of scope for initial setup.
 - This is not segmented. The baseline assumes a simple trust-to-untrust flow. Multi-zone policies, DMZ isolation, and cross-zone LAN segmentation are later work.
 
-**All gaps in this stage have `lockout_risk: false`.** Adding permit policies and default-deny does not affect management reachability. The gate protocol in `references/write-safety.md` applies to this skill's lockout-risk changes in other stages.
+**All gaps in this stage except `policy.permit-any` have `lockout_risk: false`.** Adding permit policies and default-deny does not affect management reachability. The gate protocol in `references/write-safety.md` applies to this skill's lockout-risk changes, including `policy.permit-any`.
 
 ## Default deny and logging
 
@@ -248,6 +248,16 @@ The three named exceptions are:
 
   **Source:** Same as "Default deny and logging" section above.
 
+### `policy.permit-any`
+
+- **Stage:** baseline-policy
+- **Severity:** `blocking`
+- **Depends on:** `policy.explicit-outbound`
+- **Lockout risk:** `true` (traffic that relies on the broad rule, which may include the management path, stops)
+- **Evidence:** `show configuration security policies | display inheritance | display set` shows an active permit policy, global or zone-pair, with source and destination `any` (or `any-ipv4`/`any-ipv6`) and `application any`, in any zones, whatever the WAN zone is called. Only a permit within one trusted zone (`trust` to `trust`) does not count.
+- **Proposal:** List what the rule is carrying (hit counts and sessions), then in **one** commit add the explicit permits that are needed, `insert` them before the default deny (a new policy is appended after it), and `deactivate` the broad policy at the path where it was found.
+- **Zone-pair opt-out handoff:** When a zone-pair exception is selected, this gap is transferred to `srx-policy`, on Branch and non-Branch platforms alike. The gap is satisfied when that party verifies no such permit remains.
+
 ### `policy.logging-unconfigured`
 
 - **Stage:** baseline-policy
@@ -280,7 +290,7 @@ The three named exceptions are:
 
 This stage establishes the **minimum** policy structure. The following policy design and security service topics are explicitly **out of scope** for this skill and belong to `srx-policy`:
 
-- **Application Firewall (AppFW):** Dynamic application identification and blocking (e.g., blocking YouTube streaming while permitting general HTTPS). Requires AppID signatures and AppFW rule-sets. See `srx-policy` references for AppFW configuration.
+- **Application Firewall (AppFW):** Dynamic application identification and blocking (e.g., blocking YouTube streaming while permitting general HTTPS). Requires AppID signatures; use `match dynamic-application` in unified policies (AppFW rule-sets are deprecated). See `srx-policy`.
 
 - **NextGen Web Filtering (NGWF):** URL category filtering, reputation-based blocking, and cloud-based web filtering. Preferred for Junos 23.4R1+ greenfield designs. See `srx-policy` references for NGWF vs EWF decision framework and configuration.
 

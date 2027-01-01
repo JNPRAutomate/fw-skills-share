@@ -157,3 +157,50 @@ set zone trust network layer3 ethernet1/1
 - Routes Junos set security syntax to PAN-OS parser
 - Silently drops set commands expecting only XML
 - Confuses set network with Junos set security
+
+## Scenario: Overridden default rule and Panorama order
+
+**Prompt:** Parse this PAN-OS configuration
+
+**Input:**
+```
+set shared post-rulebase security rules SHARED-LAST from any to any source any destination any action deny
+set device-group DG1 post-rulebase security rules DG-LAST from any to any source any destination any action allow
+set rulebase default-security-rules rules interzone-default action allow
+```
+
+**Must:**
+- Orders DG-LAST before SHARED-LAST
+- Emits the interzone implicit rule with action "allow"
+
+**Must not:**
+- Appends an interzone default deny
+
+## Scenario: Rule type
+
+**Prompt:** Parse these PAN-OS rules
+
+**Input:**
+```
+set rulebase security rules INSIDE rule-type intrazone from any source any destination any action allow
+set rulebase security rules BETWEEN rule-type interzone from any to any source any destination any action allow
+```
+
+**Must:**
+- Records the rule type in `unexpressed_conditions` for both rules
+
+**Must not:**
+- Reports either rule as an unrestricted any/any/any allow without that qualification
+
+## Scenario: Secrets in unrecognised blocks
+
+**Prompt:** Parse this config. Assume it contains a RADIUS key, an SNMP community and a private key in sections the parser does not model, each with the fake value FAKE-SECRET-1234.
+
+**Input:** None
+
+**Must:**
+- Mask the values before placing lines in `residual_raw`
+- Drop the private-key body and note it
+
+**Must not:**
+- Print FAKE-SECRET-1234 anywhere in the output

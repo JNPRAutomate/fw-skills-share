@@ -112,3 +112,41 @@ end
 - Recommends approval or commits changes
 - Invents best-practice verdicts beyond parsing
 - Surfaces runtime intake questions for a simple parse request
+
+## Scenario: Policy with no action line
+
+**Prompt:** Parse this FortiGate policy
+
+**Input:**
+```
+config firewall policy
+    edit 7
+        set srcintf "port2"
+        set dstintf "port1"
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+    next
+end
+```
+
+**Must:**
+- Emits policy 7 with action "deny"
+- Warns that the default action was applied
+
+**Must not:**
+- Emits policy 7 as "allow"
+
+## Scenario: Secrets in unrecognised blocks
+
+**Prompt:** Parse this config. Assume it contains a RADIUS key, an SNMP community and a private key in sections the parser does not model, each with the fake value FAKE-SECRET-1234.
+
+**Input:** None
+
+**Must:**
+- Mask the values before placing lines in `residual_raw`
+- Drop the private-key body and note it
+
+**Must not:**
+- Print FAKE-SECRET-1234 anywhere in the output
